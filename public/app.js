@@ -24,7 +24,7 @@ const METHOD = {
   essence: r => 'Esencja – ' + (r.essence || 'gwarantowany mod'),
   fossil: r => 'Fossile' + (r.fossils ? ' – ' + r.fossils.map(f => f.n.replace(' Fossil', '')).join(' + ') : ''),
   alt: r => (r.canRare === false ? 'Orb of Alteration' : 'Alteration + Regal'),
-  bench: () => 'Tylko Crafting Bench',
+  bench: () => 'Bez losowania – same crafty',
 };
 
 let D = null, ctx = null, worker = null;
@@ -140,7 +140,8 @@ function renderLists() {
   const q = S.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const { maxP, maxS } = ctx.lim;
   const full = [count(0) >= maxP, count(1) >= maxS];
-  const benchUsed = S.targets.some(t => t.bench);
+  const kindOf = t => { const f = ctx.families.find(x => x.key === t.key); return (f.bench[t.benchIdx || 0] || f.bench[0])?.kind; };
+  const kindsUsed = new Set(S.targets.filter(t => t.bench).map(kindOf));
   $('#cp').textContent = `${count(0)}/${maxP}`; $('#cs').textContent = `${count(1)}/${maxS}`;
   const html = [[], []];
   for (const f of ctx.families) {
@@ -150,25 +151,26 @@ function renderLists() {
     const taken = S.targets.some(t => t.key === f.key);
     const badges = (f.inf ? `<span class="tag inf">${f.inf}</span>` : '') +
       (f.onlySrc === 'e' ? '<span class="tag ess">tylko esencja</span>' : f.onlySrc === 'f' ? `<span class="tag ess">tylko ${esc(f.members[0].fossil)}</span>` : '') +
-      (f.onlySrc === 'b' ? '<span class="tag ess">tylko bench</span>' : f.bench.length ? '<span class="tag">bench</span>' : '');
-    const sub = !n ? `craft z Crafting Bencha · ilvl ${f.bench[0].m.l}${benchUsed && !taken ? ' · na przedmiocie mieści się tylko jeden craft' : ''}` : n > 1 ? `${n} tiery · ilvl ${Math.min(...ls)}–${Math.max(...ls)}` : `ilvl ${ls[0]}`;
-    html[f.g].push(`<button data-add="${esc(f.key)}" ${taken || full[f.g] || (!n && benchUsed) ? 'disabled' : ''}>${esc(f.text)}${badges}
+      (f.onlySrc === 'b' ? '<span class="tag ess">tylko bench</span>' : f.onlySrc === 'c' ? '<span class="tag ess">beastcraft</span>' : f.bench.length ? '<span class="tag">bench</span>' : '');
+    const blocked = !n && kindsUsed.has(f.bench[0].kind);
+    const sub = !n ? (f.onlySrc === 'c' ? 'przepis w Menagerie · bez losowania' : `craft z Crafting Bencha · ilvl ${f.bench[0].m.l}`) + (blocked && !taken ? ' · na przedmiocie mieści się tylko jeden taki mod' : '') : n > 1 ? `${n} tiery · ilvl ${Math.min(...ls)}–${Math.max(...ls)}` : `ilvl ${ls[0]}`;
+    html[f.g].push(`<button data-add="${esc(f.key)}" ${taken || full[f.g] || blocked ? 'disabled' : ''}>${esc(f.text)}${badges}
       <span class="sub">${sub}</span></button>`);
   }
   $('#lp').innerHTML = html[0].join('') || '<div class="empty" style="padding:14px">Brak pasujących prefiksów.</div>';
   $('#ls').innerHTML = html[1].join('') || '<div class="empty" style="padding:14px">Brak pasujących sufiksów.</div>';
 }
 function renderSelected() {
-  const anyBench = S.targets.findIndex(t => t.bench);
+  const anyBench = S.targets.findIndex(t => t.bench && ctx.families.find(x => x.key === t.key).bench[0]?.kind === 'bench');
   $('#selbox').innerHTML = S.targets.length ? S.targets.map((t, i) => {
     const f = ctx.families.find(x => x.key === t.key);
     const opts = f.members.map((m, k) => `<option value="${k}"${k === t.minIdx ? ' selected' : ''}>${k ? `T${k + 1} lub lepszy` : 'tylko T1'} · ${esc(m.m.x)} · ilvl ${m.m.l}${m.src === 'e' ? ' · tylko z esencji' : m.src === 'f' ? ' · tylko z fossila' : ''}</option>`).join('');
     const bo = f.bench[t.benchIdx || 0] || f.bench[0];
-    const bsel = t.bench && f.bench.length > 1 ? `<select data-btier="${i}" aria-label="Wersja craftu">${f.bench.map((x, k) => `<option value="${k}"${k === (t.benchIdx || 0) ? ' selected' : ''}>${esc(x.m.x)} · koszt ${x.cost.map(c => c[1] + '× ' + esc(c[0])).join(', ')} · ilvl ${x.m.l}</option>`).join('')}</select>` : '';
+    const bsel = t.bench && f.bench.length > 1 ? `<select data-btier="${i}" aria-label="Wersja craftu">${f.bench.map((x, k) => `<option value="${k}"${k === (t.benchIdx || 0) ? ' selected' : ''}>${esc(x.m.x)} · ${x.kind === 'beast' ? x.cost.map(c => esc(c[0])).join(' + ') : 'koszt ' + x.cost.map(c => c[1] + '× ' + esc(c[0])).join(', ') + ' · ilvl ' + x.m.l}</option>`).join('')}</select>` : '';
     return `<div class="sel"><div class="row"><span class="mod grow">${esc(t.bench ? bo.m.x : f.members[t.minIdx].m.x)}</span>
       <span class="tag">${f.g ? 'sufiks' : 'prefiks'}</span><button data-rm="${i}">Usuń</button></div>
       ${t.bench ? bsel : `<select data-tier="${i}" aria-label="Minimalny tier">${opts}</select>`}
-      ${bo && !f.members.length ? `<div class="dim small" style="margin-top:6px">Ten mod istnieje tylko jako craft z Crafting Bencha (${bo.cost.map(c => c[1] + '× ' + esc(c[0])).join(', ')}). Aplikacja zostawi na niego wolny ${f.g ? 'sufiks' : 'prefiks'} przy losowaniu pozostałych modów.</div>` : ''}
+      ${bo && !f.members.length ? `<div class="dim small" style="margin-top:6px">${bo.kind === 'beast' ? `Ten mod dodaje się przepisem w Menagerie (${bo.cost.map(c => esc(c[0])).join(' + ')}${bo.rares ? ` + ${bo.rares} dowolne rzadkie bestie` : ''}).` : `Ten mod istnieje tylko jako craft z Crafting Bencha (${bo.cost.map(c => c[1] + '× ' + esc(c[0])).join(', ')}).`} Aplikacja zostawi na niego wolny ${f.g ? 'sufiks' : 'prefiks'} przy losowaniu pozostałych modów.</div>` : ''}
       ${bo && f.members.length ? `<label class="chk"><input type="checkbox" data-bench="${i}" ${t.bench ? 'checked' : ''} ${anyBench >= 0 && anyBench !== i ? 'disabled' : ''}>
       <span>Wystarczy mi wersja z Crafting Bencha: <strong>${esc(bo.m.x)}</strong> <span class="dim">(${bo.cost.map(c => c[1] + '× ' + esc(c[0])).join(', ')}) – pewna, bez losowania${anyBench >= 0 && anyBench !== i ? '; na przedmiocie mieści się tylko jeden taki craft' : ''}</span></span></label>` : ''}</div>`;
   }).join('') : '<div class="empty" style="padding-top:0">Wybierz z list poniżej mody, które przedmiot ma mieć. Tier (jak mocny ma być mod) ustawisz po dodaniu.</div>';
@@ -231,7 +233,7 @@ function renderRes() {
     return `<button class="method" data-sel="${r.id}" aria-pressed="${S.sel === r.id}">
       <span class="name">${esc(METHOD[r.id](r))}${i === 0 && ok.length > 1 ? '<span class="best">najtaniej</span>' : ''}</span>
       <span class="cost">${fmt(x.total)} c<small>${div && x.total >= div / 2 ? `≈ ${fmt(x.total / div)} div` : 'średni koszt'}${x.missing ? ` · bez ${x.missing} cen` : ''}</small></span>
-      <span class="meta">${meta}${r.bench && r.id !== 'bench' ? ' · + craft z bencha' : ''}</span></button>`;
+      <span class="meta">${meta}${r.crafts?.length && r.id !== 'bench' ? ' · + ' + [...new Set(r.crafts.map(c => (c.kind === 'beast' ? 'beastcraft' : 'craft z bencha')))].join(' i ') : ''}</span></button>`;
   };
   let html = ok.map(card).join('');
   if (!ok.length) html += '<div class="card warn">Żadna z obsługiwanych metod nie pozwala zrobić tego przedmiotu. Sprawdź powody poniżej – zwykle pomaga obniżenie wymaganego tieru albo zaznaczenie craftu z bencha.</div>';
@@ -242,7 +244,7 @@ function renderRes() {
 }
 function detail(x, price, bp) {
   const r = x.r, b = base();
-  const where = n => (S.overrides[n] != null ? 'cena wpisana ręcznie' : P.src[priceId(n)] ? 'Currency Exchange' : '<span class="warn">brak ceny – wpisz własną</span>');
+  const where = n => (S.overrides[n] != null ? 'cena wpisana ręcznie' : P.src[priceId(n)] === 'Beast' ? 'trade (bestia)' : P.src[priceId(n)] ? 'Currency Exchange' : '<span class="warn">brak ceny – wpisz własną</span>');
   const rows = x.mats.map(([n, q]) => {
     const p = price(n);
     return `<tr><td>${esc(n)}</td><td class="r">${fmt(q)}</td><td class="r"><input type="number" min="0" step="any" data-price="${esc(n)}" value="${p ?? ''}" placeholder="—" aria-label="Cena ${esc(n)}"></td>
@@ -256,8 +258,20 @@ function detail(x, price, bp) {
     ${rows}
     <tr><td><strong>Razem</strong></td><td></td><td></td><td class="r"><strong>${fmt(x.total)} c</strong></td><td class="dim">${P.divine ? `1 Divine = ${fmt(P.divine)} c` : ''}</td></tr></table>
     <p class="dim small" style="margin:12px 0 0">Ilości to średnie – przy losowaniu możesz zużyć wyraźnie mniej albo więcej. Ceny możesz poprawić ręcznie; koszt przeliczy się od razu.</p></div>
-    ${regexCard(T, r)}
+    ${regexCard(T, r)}${catalystCard(T, b, price)}
     <h2>Krok po kroku</h2><ol class="steps">${steps.map(s => `<li><h3>${esc(s.title)}</h3>${s.html}</li>`).join('')}</ol>`;
+}
+// Catalysty: jakość na pierścieniach, amuletach i pasach wzmacnia wartości modów o danym tagu (nie zmienia szans losowania).
+const CATALYSTS = [['Turbulent Catalyst', ['elemental_damage']], ['Imbued Catalyst', ['caster']], ['Abrasive Catalyst', ['attack']], ['Tempering Catalyst', ['defences']],
+  ['Fertile Catalyst', ['resource']], ['Prismatic Catalyst', ['resistance']], ['Intrinsic Catalyst', ['attribute']], ['Noxious Catalyst', ['physical_damage', 'chaos_damage']],
+  ['Accelerating Catalyst', ['speed']], ['Unstable Catalyst', ['critical']]];
+function catalystCard(T, b, price) {
+  if (!['Ring', 'Amulet', 'Belt'].includes(b.c)) return '';
+  const mods = T.map(t => (t.bench ? t.bench.m : t.acc[t.acc.length - 1].m));
+  const rows = CATALYSTS.map(([n, tags]) => ({ n, hit: mods.filter(m => m.tg.some(x => tags.includes(x))) })).filter(x => x.hit.length).sort((a, c) => c.hit.length - a.hit.length);
+  return `<h2>Catalysty</h2><div class="card">${rows.length ? `<table><tr><th>Catalyst</th><th>Wzmacnia Twoje mody</th><th class="r">Cena / szt.</th></tr>
+    ${rows.map(x => `<tr><td>${esc(x.n)}</td><td>${x.hit.map(m => `<span class="mod">${esc(m.x.split('\n')[0])}</span>`).join('<br>')}</td><td class="r">${price(x.n) == null ? '—' : fmt(price(x.n)) + ' c'}</td></tr>`).join('')}</table>` : '<div class="dim">Żaden catalyst nie wzmacnia wybranych modów.</div>'}
+    <p class="dim small" style="margin:12px 0 0">Catalyst dodaje przedmiotowi jakość (maks. 20%), która podnosi wartości modów z pasującym tagiem. Nie zmienia szans na wylosowanie modów i nie znika przy crafcie, więc nakładasz go na gotowy przedmiot. Jeden przedmiot może mieć tylko jeden rodzaj jakości – nowy catalyst zastępuje poprzedni.</p></div>`;
 }
 function regexCard(T, r) {
   const rows = T.filter(t => !t.bench).map(t => ({ t, rx: modRegex(t) })).filter(x => x.rx);
@@ -272,7 +286,7 @@ function regexCard(T, r) {
 function renderFoot() {
   $('#foot').innerHTML = `Dane modów i wag: pliki gry, wersja ${esc(D.extras.version)} (repoe-fork). Ceny: poe.ninja.<br>
     Dwie liczby nie pochodzą z plików gry, tylko z ustaleń społeczności: rozkład liczby modów na rare (4/5/6 modów w proporcji 8:3:1) i 50% szans na dwa mody po Orb of Alteration.<br>
-    Jeszcze nieobsługiwane: harvest, mody veiled (także te odkrywane u Jun), eldritch, recombinatory, metacraft (np. „Prefixes Cannot Be Changed”), cluster jewele i mody dostępne wyłącznie z fossili innych niż Faceted.`;
+    Jeszcze nieobsługiwane: harvest, mody veiled (także te odkrywane u Jun), pozostałe przepisy beastcraftingu, eldritch, recombinatory, metacraft (np. „Prefixes Cannot Be Changed”), cluster jewele i mody dostępne wyłącznie z fossili innych niż Faceted.`;
 }
 
 // ---------- zdarzenia ----------

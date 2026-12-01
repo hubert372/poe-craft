@@ -95,13 +95,14 @@ const outMods = {};
 for (const [id, m] of Object.entries(mods)) {
   if (m.generation_type !== 'prefix' && m.generation_type !== 'suffix') continue;
   if (!MOD_DOMAINS.has(m.domain)) continue;
-  const referenced = essMods.has(id) || fosMods.has(id) || benchMods.has(id);
+  const aspect = /^Grants(Cat|Bird|Spider|Crab)AspectCrafted(30)?_*$/.test(id);
+  const referenced = essMods.has(id) || fosMods.has(id) || benchMods.has(id) || aspect;
   const spawnable = m.spawn_weights.some(w => w.weight > 0);
   if (m.domain === 'crafted' && !benchMods.has(id)) continue;
   if (!referenced && !spawnable) continue;
   const o = {
     g: m.generation_type === 'prefix' ? 0 : 1,
-    nm: m.name, x: m.text || '', gr: m.groups, l: m.required_level, dm: m.domain,
+    nm: m.name, x: (m.text || '').replace(/\[(?:[^\]|]*\|)?([^\]]*)\]/g, '$1'), gr: m.groups, l: m.required_level, dm: m.domain,
     sw: m.spawn_weights.map(w => [w.tag, w.weight]),
     tg: m.implicit_tags,
     st: m.stats.map(s => [s.id, s.min, s.max]),

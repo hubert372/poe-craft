@@ -27,7 +27,7 @@ function oddsLine(p, what) {
 // info = { base, ilvl, minIlvl, influences, league, basePrice, T (cele), where(name) }
 export function buildSteps(r, info) {
   const steps = [];
-  const rnd = info.T.filter(t => !t.bench), bench = info.T.find(t => t.bench);
+  const rnd = info.T.filter(t => !t.bench), fixedT = info.T.filter(t => t.bench), bench = fixedT[0];
   const inf = info.influences.length ? ` z influence ${b(info.influences.join(' + '))}` : '';
   const rare = info.base.dm !== 'flask';
 
@@ -42,7 +42,9 @@ export function buildSteps(r, info) {
 <p>${price} Kolor przedmiotu nie ma znaczenia – i tak go przelosujesz.</p>`,
   });
 
-  const benchNote = bench ? `<p class="note">Dodatkowy warunek, bo ostatni mod dodasz na benchu: na przedmiocie musi zostać <strong>wolne miejsce na ${bench.g ? 'sufiks' : 'prefiks'}</strong> (czyli najwyżej ${info.maxAff - 1} ${bench.g ? 'sufiksy' : 'prefiksy'}) i nie może już być innego moda tego samego rodzaju co „${esc(bench.bench.m.x)}”. Podane szanse już to uwzględniają.</p>` : '';
+  const slotWord = (g, n) => (g ? (n > 1 ? `${n} sufiksy` : 'sufiks') : (n > 1 ? `${n} prefiksy` : 'prefiks'));
+  const needP = fixedT.filter(t => !t.g).length, needS = fixedT.filter(t => t.g).length;
+  const benchNote = fixedT.length ? `<p class="note">Dodatkowy warunek, bo ${fixedT.length > 1 ? 'część modów dodasz' : 'ostatni mod dodasz'} na końcu bez losowania: na przedmiocie musi zostać <strong>wolne miejsce na ${[needP && slotWord(0, needP), needS && slotWord(1, needS)].filter(Boolean).join(' i ')}</strong> i nie może już być moda tego samego rodzaju co: ${fixedT.map(t => '„' + esc(t.bench.m.x) + '”').join(', ')}. Podane szanse już to uwzględniają.</p>` : '';
   const have = `aż przedmiot będzie miał <strong>jednocześnie</strong>:${wantList(rnd)}`;
 
   if (r.id === 'chaos') {
@@ -116,10 +118,17 @@ ${bench ? `<p class="note">Jeśli Regal doda mod tego samego rodzaju co „${esc
 
   if (r.id === 'bench') steps.push({
     title: 'Przygotuj przedmiot',
-    html: `<p>Nie trzeba nic losować. Przedmiot musi tylko mieć <strong>wolne miejsce na ${bench.g ? 'sufiks' : 'prefiks'}</strong> i nie może mieć już innego craftu z bencha. Na białym przedmiocie bench nie zadziała – najpierw zrób z niego magic (${b('Orb of Transmutation')}) albo rare (${b('Orb of Alchemy')}).</p>`,
+    html: `<p>Nie trzeba nic losować. Przedmiot musi tylko mieć <strong>wolne miejsce na ${[needP && slotWord(0, needP), needS && slotWord(1, needS)].filter(Boolean).join(' i ')}</strong>. Na białym przedmiocie bench nie zadziała – najpierw zrób z niego magic (${b('Orb of Transmutation')}) albo rare (${b('Orb of Alchemy')}).</p>`,
+  });
+  // --- beastcraft (aspekty) ---
+  for (const t of fixedT.filter(t => t.bench.kind === 'beast')) steps.push({
+    title: 'Dodaj aspekt w Menagerie (beastcraft)',
+    html: `<p>Ten mod nie losuje się żadną walutą – dodaje się go przepisem przy Blood Altar w Menagerie. Przedmiot musi mieć <strong>wolny sufiks</strong>.</p>
+<p>Przepis: <span class="mod">${esc(t.bench.recipe)}</span>. Wymagane bestie w Twojej Menagerie: ${t.bench.cost.map(([n]) => b(n)).join(' + ')}${t.bench.rares ? ` + ${t.bench.rares} dowolne rzadkie bestie` : ' (plus ewentualne dodatkowe bestie, które gra pokaże przy przepisie)'}.</p>
+<p>Wybierz przepis, połóż przedmiot na ołtarzu i pokonaj bestie – po walce przedmiot dostaje sufiks <span class="mod">${esc(t.bench.m.x)}</span>.</p>`,
   });
   // --- bench ---
-  if (bench) {
+  for (const bench of fixedT.filter(t => t.bench.kind !== 'beast')) {
     const c = bench.bench.cost.map(([n, q]) => `${q}× ${n}`).join(', ');
     steps.push({
       title: 'Dodaj ostatni mod na Crafting Bench',

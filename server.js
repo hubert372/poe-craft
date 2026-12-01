@@ -50,6 +50,12 @@ async function loadExchange(league) {
     if (d.core?.rates?.divine) divine = 1 / d.core.rates.divine;
   }
   ex.chaos = 1;
+  // bestie do beastcraftingu (np. aspekty) nie są w Currency Exchange - ceny z listy "Beast"
+  try {
+    const d = await ninja(`${NINJA}/stash/current/item/overview?league=${encodeURIComponent(league)}&type=Beast`);
+    const slug = n => n.toLowerCase().replace(/'/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    for (const l of d.lines || []) if (l.name && typeof l.chaosValue === 'number' && ex[slug(l.name)] == null) { ex[slug(l.name)] = l.chaosValue; src[slug(l.name)] = 'Beast'; }
+  } catch {}
   return { ex, src, divine: ex.divine || divine };
 }
 async function loadBases(league) {

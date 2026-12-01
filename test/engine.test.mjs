@@ -66,11 +66,11 @@ console.log('Dane gry:', D.extras.version, '| bazy:', D.bases.length, '| mody:',
   assert.ok(life.bench.length, 'życie ma craft z bencha');
   const res = evaluate(ctx, 86, [{ key: life.key, minIdx: 0, bench: true }, { key: cold.key, minIdx: 0 }], () => 1, () => {}, 0.2);
   const chaos = res.find(r => r.id === 'chaos');
-  assert.ok(chaos.feasible && chaos.bench, 'chaos + bench');
+  assert.ok(chaos.feasible && chaos.crafts.length === 1, 'chaos + bench');
   assert.ok(materials(chaos).some(([n]) => n === 'Chaos Orb'));
   const shaped = makeCtx(D, base('Vaal Regalia'), ['Shaper']);
   assert.ok(shaped.families.length > ctx.families.length, 'Shaper dodaje rodziny modów');
-  console.log(`  bench: ${chaos.bench.text} (${chaos.bench.cost.map(c => c[1] + '× ' + c[0]).join(', ')}), Shaper +${shaped.families.length - ctx.families.length} rodzin`);
+  console.log(`  bench: ${chaos.crafts[0].text} (${chaos.crafts[0].cost.map(c => c[1] + '× ' + c[0]).join(', ')}), Shaper +${shaped.families.length - ctx.families.length} rodzin`);
 }
 
 // 5) Każda baza buduje się bez błędu i ma jakieś mody

@@ -41,6 +41,9 @@ export function makeCtx(D, base, influences = []) {
   return ctx;
 }
 
+// Aspekty z beastcraftingu (Menagerie): sufiks dodawany przepisem, nie losowaniem.
+const ASPECTS = { Cat: ['Aspect of the Cat', 'Farrul, First of the Plains'], Bird: ['Aspect of the Avian', 'Saqawal, First of the Sky'], Spider: ['Aspect of the Spider', 'Fenumus, First of the Night'], Crab: ['Aspect of the Crab', 'Craiceann, First of the Deep'] };
+
 const famKey = m => m.g + '|' + m.st.map(s => s[0]).join(',');
 const power = m => { const s = m.st.find(s => s[1] || s[2]) || [0, 0, 0]; return Math.abs((s[1] + s[2]) / 2); };
 
@@ -80,7 +83,19 @@ function buildFamilies(ctx) {
     const k = famKey(m);
     // mody dostępne wyłącznie na benchu też są do wyboru (rodzina bez losowych tierów)
     if (!fams.has(k)) fams.set(k, { key: k, g: m.g, members: [], bench: [] });
-    fams.get(k).bench.push({ id: b.m, m, cost: b.cost, master: b.master });
+    fams.get(k).bench.push({ id: b.m, m, cost: b.cost, master: b.master, kind: 'bench' });
+  }
+  if (base.dm === 'item') {
+    const ids = Object.keys(D.mods);
+    for (const [code, [skill, boss]] of Object.entries(ASPECTS)) for (const lvl of ['30', '']) {
+      const id = ids.find(x => new RegExp(`^Grants${code}AspectCrafted${lvl}_*$`).test(x));
+      if (!id) continue;
+      const m = D.mods[id], k = famKey(m);
+      if (!fams.has(k)) fams.set(k, { key: k, g: m.g, members: [], bench: [] });
+      fams.get(k).bench.push({ id, m, kind: 'beast', master: 'Menagerie',
+        cost: lvl ? [[boss, 1], ['The Black Mórrigan', 1]] : [[boss, 1]], rares: lvl ? 2 : null,
+        recipe: `Craft an Aspect Skill onto an Item: ${lvl ? 'Level 30 ' : ''}${skill} skill` });
+    }
   }
   const out = [];
   for (const f of fams.values()) {
@@ -88,7 +103,7 @@ function buildFamilies(ctx) {
     f.bench.sort((a, b) => power(b.m) - power(a.m));
     f.text = (f.members[0] || f.bench[0]).m.x;
     f.tags = [...new Set((f.members.length ? f.members : f.bench).flatMap(x => x.m.tg))];
-    f.onlySrc = !f.members.length ? 'b' : f.members.every(x => x.src === 'e') ? 'e' : f.members.every(x => x.src === 'f') ? 'f' : null;
+    f.onlySrc = !f.members.length ? (f.bench[0].kind === 'beast' ? 'c' : 'b') : f.members.every(x => x.src === 'e') ? 'e' : f.members.every(x => x.src === 'f') ? 'f' : null;
     f.inf = f.members.length ? influenceOf(f.members[0].m, ctx) : null;
     out.push(f);
   }
@@ -174,7 +189,7 @@ function simulate(E, cfg, maxTrials, minHits) {
   const nG = E.nGroups();
   const used = new Uint8Array(nG);
   const eIdx = new Int32Array(n), eCum = new Float64Array(n);
-  const { maxP, maxS, counts, forced, need, benchReq } = cfg;
+  const { maxP, maxS, counts, forced, need, reserve } = cfg;
   let hits = 0, trials = 0;
   const touched = new Int32Array(64);
   while (trials < maxTrials && hits < minHits) {
@@ -209,9 +224,11 @@ function simulate(E, cfg, maxTrials, minHits) {
       placed++;
     }
     let ok = (mask & need) === need;
-    if (ok && benchReq) {
-      if (benchReq.g ? cS >= maxS : cP >= maxP) ok = false;
-      else for (const g of benchReq.grp) if (used[g]) { ok = false; break; }
+    if (ok && reserve) {
+      // miejsce na crafty dodawane na końcu (bench, beastcraft): wolny slot i brak moda z tej samej grupy
+      let nP = 0, nS = 0;
+      for (const r of reserve) { if (r.g) nS++; else nP++; for (const g of r.grp) if (used[g]) ok = false; }
+      if (cP + nP > maxP || cS + nS > maxS) ok = false;
     }
     if (ok) hits++;
     for (let j = 0; j < nt; j++) used[touched[j]] = 0;
@@ -222,11 +239,11 @@ function simulate(E, cfg, maxTrials, minHits) {
 function simCfg(ctx, E, T, forcedMod) {
   let need = 0;
   for (const t of T) if (!t.bench) need |= 1 << t.i;
-  const b = T.find(t => t.bench);
+  const fx = T.filter(t => t.bench);
   const cfg = {
     maxP: ctx.lim.maxP, maxS: ctx.lim.maxS,
     counts: ctx.base.dm === 'item' ? RULES.rareCount : RULES.jewelCount,
-    need, forced: null, benchReq: b ? E.mk(b.bench.m) : null,
+    need, forced: null, reserve: fx.length ? fx.map(t => E.mk(t.bench.m)) : null,
   };
   if (forcedMod) {
     const t = T.find(t => !t.bench && t.accept.has(forcedMod.id));
@@ -243,13 +260,15 @@ const totals = E => { let P = 0, S = 0; for (const e of E.entries) if (e.g) S +=
 export function evaluate(ctx, ilvl, targets, price = () => null, onProgress = () => {}, quality = 1) {
   const T = resolveTargets(ctx, targets);
   const rnd = T.filter(t => !t.bench);
-  const bench = T.find(t => t.bench) || null;
+  const fixedT = T.filter(t => t.bench);
+  const bench = fixedT[0] || null;
+  const crafts = fixedT.map(t => ({ text: t.bench.m.x, cost: t.bench.cost, master: t.bench.master, kind: t.bench.kind }));
   const res = [];
-  const benchFixed = bench ? bench.bench.cost.map(([n, q]) => [n, q]) : [];
+  const benchFixed = fixedT.flatMap(t => t.bench.cost.map(([n, q]) => [n, q]));
   const TR = Math.round(400000 * quality), HITS = 1500;
   if (!slotsOk(ctx, T)) return [{ id: 'chaos', feasible: false, reason: 'Za dużo modów jednego typu (prefiksów albo sufiksów).' }];
   // same mody z bencha: nic nie trzeba losować
-  if (!rnd.length) return [{ id: 'bench', feasible: true, p: 1, tries: 1, perTry: [], start: [], fixed: benchFixed, bench: { text: bench.bench.m.x, cost: bench.bench.cost, master: bench.bench.master } }];
+  if (!rnd.length) return [{ id: 'bench', feasible: true, p: 1, tries: 1, perTry: [], start: [], fixed: benchFixed, crafts }];
 
   // --- Chaos Orb ---
   if (ctx.lim.rare) {
@@ -294,7 +313,7 @@ export function evaluate(ctx, ilvl, targets, price = () => null, onProgress = ()
   // --- Alteration + Regal ---
   res.push(evalAlt(ctx, ilvl, T, rnd, bench, benchFixed, price));
 
-  for (const r of res) if (r.feasible !== false) { r.feasible = true; r.bench = bench ? { text: bench.bench.m.x, cost: bench.bench.cost, master: bench.bench.master } : null; }
+  for (const r of res) if (r.feasible !== false) { r.feasible = true; r.crafts = crafts; }
   return res;
 }
 

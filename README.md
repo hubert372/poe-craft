@@ -20,7 +20,8 @@ poe.ninja prosi, żeby aplikacje przedstawiały się z kontaktem. Możesz go pod
 ## Co jest obsługiwane
 
 - Wszystkie bazy broni, pancerzy, biżuterii, kołczanów, zwykłych i abyss jeweli oraz flaszek; influence (Shaper, Elder i 4 Conquerorów).
-- Metody: Chaos Orb, esencje (Deafening i specjalne), fossile (do 3 w resonatorze), Alteration + Augmentation + Regal, jeden craft z Crafting Bencha.
+- Metody: Chaos Orb, esencje (Deafening i specjalne), fossile (do 3 w resonatorze), Alteration + Augmentation + Regal, jeden craft z Crafting Bencha (także mody dostępne tylko na benchu), aspekty z beastcraftingu (poziom 20 i 30).
+- Regex do wyszukiwarki w grze dla wybranych modów i podpowiedź, które catalysty wzmacniają mody na biżuterii.
 - Szanse: mody, wagi i wymagane poziomy pochodzą z plików gry. Chaos, esencje i fossile są liczone symulacją, Alteration wzorem.
 
 ## Czego jeszcze nie ma
