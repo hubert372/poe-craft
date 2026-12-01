@@ -1,0 +1,13 @@
+{
+  "name": "poe-craft-guide",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Przewodnik craftu Path of Exile 1: wybierasz bazę i mody, dostajesz szanse, koszt i instrukcję krok po kroku.",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/engine.test.mjs",
+    "update-data": "node scripts/build-data.mjs"
+  },
+  "engines": { "node": ">=18" }
+}
