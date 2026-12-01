@@ -5,6 +5,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { execFile } from 'node:child_process';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(ROOT, 'public');
@@ -68,7 +69,38 @@ async function loadBases(league) {
   return out;
 }
 
+// ---------- aktualizacja z GitHuba ----------
+const git = (...args) => new Promise((res, rej) => execFile('git', args, { cwd: ROOT, timeout: 90000 },
+  (e, out, err) => (e ? rej(new Error((err || e.message).trim().split('\n').pop())) : res(out.trim()))));
+const isRepo = () => fs.existsSync(path.join(ROOT, '.git'));
+async function version() {
+  if (!isRepo()) return { repo: false };
+  const [commit, date] = (await git('log', '-1', '--format=%h|%cd', '--date=format:%Y-%m-%d %H:%M')).split('|');
+  return { repo: true, commit, date };
+}
+async function updateCheck() {
+  if (!isRepo()) return { repo: false };
+  await git('fetch', '--quiet', 'origin');
+  const behind = +(await git('rev-list', '--count', 'HEAD..@{u}'));
+  const changes = behind ? (await git('log', '--format=%s', 'HEAD..@{u}')).split('\n').slice(0, 10) : [];
+  return { ...(await version()), behind, changes };
+}
+async function updateApply() {
+  if (!isRepo()) return { repo: false };
+  const before = await git('rev-parse', 'HEAD');
+  await git('pull', '--ff-only', '--quiet');
+  const after = await git('rev-parse', 'HEAD');
+  const files = before === after ? [] : (await git('diff', '--name-only', before, after)).split('\n');
+  // zmiana w serwerze wymaga jego restartu: start.bat uruchamia go ponownie po kodzie wyjścia 42
+  const restart = files.includes('server.js');
+  if (restart) setTimeout(() => process.exit(42), 400);
+  return { ...(await version()), updated: before !== after, restart };
+}
+
 const api = {
+  '/api/version': version,
+  '/api/update/check': updateCheck,
+  '/api/update': async (q, req) => { if (req.method !== 'POST') throw new Error('Użyj POST'); return updateApply(); },
   '/api/leagues': async () => (await cached('leagues', 60 * 60e3, () => ninja(`${NINJA}/leagues`))).data,
   '/api/prices': async q => {
     const league = q.get('league');
@@ -88,7 +120,7 @@ http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   try {
     if (api[url.pathname]) {
-      const body = JSON.stringify(await api[url.pathname](url.searchParams));
+      const body = JSON.stringify(await api[url.pathname](url.searchParams, req));
       res.writeHead(200, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-store' });
       return res.end(body);
     }

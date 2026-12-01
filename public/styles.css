@@ -122,3 +122,8 @@ footer { margin-top: 36px; line-height: 1.6; border-top: 1px solid var(--line); 
 .rx code { display: block; font: 13px ui-monospace, Consolas, Menlo, monospace; color: var(--rare); background: #100e0c; border: 1px solid var(--line); border-radius: 4px; padding: 6px 10px; margin-top: 4px; word-break: break-all; user-select: all; }
 .rx button { border: 1px solid var(--line); border-radius: 4px; padding: 6px 12px; white-space: nowrap; }
 .rx button:hover { border-color: var(--gold); }
+
+#upd { border: 1px solid var(--line); border-radius: 4px; padding: 5px 10px; white-space: nowrap; }
+#upd:hover:not(:disabled) { border-color: var(--gold); }
+#upd:disabled { opacity: .6; }
+@media (max-width: 680px) { #pstat { display: none; } }

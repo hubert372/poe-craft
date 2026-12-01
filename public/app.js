@@ -50,6 +50,7 @@ async function init() {
   bind();
   renderItem();
   renderFoot();
+  fetch('/api/version').then(r => r.json()).then(v => { if (v.commit) $('#foot').insertAdjacentHTML('afterbegin', `Wersja aplikacji: ${esc(v.commit)} z ${esc(v.date)}.<br>`); }).catch(() => {});
   await loadLeagues();
 }
 
@@ -131,13 +132,13 @@ function touch() {
 const count = g => S.targets.filter(t => ctx.families.find(f => f.key === t.key).g === g).length;
 function renderMods() {
   $('#mods').innerHTML = `<div id="selbox"></div>
-    <input type="search" id="mq" placeholder="Szukaj moda, np. life, fire, attack speed, critical" value="${esc(S.q)}">
+    <input type="search" id="mq" placeholder="Szukaj moda, np. life, lvl socketed gems, aspect spider, crit multi" value="${esc(S.q)}">
     <div class="cols"><div><h3>Prefiksy <span class="dim" id="cp"></span></h3><div class="list" id="lp"></div></div>
     <div><h3>Sufiksy <span class="dim" id="cs"></span></h3><div class="list" id="ls"></div></div></div>`;
   renderSelected(); renderLists();
 }
 function renderLists() {
-  const q = S.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const q = modQuery(S.q);
   const { maxP, maxS } = ctx.lim;
   const full = [count(0) >= maxP, count(1) >= maxS];
   const kindOf = t => { const f = ctx.families.find(x => x.key === t.key); return (f.bench[t.benchIdx || 0] || f.bench[0])?.kind; };
@@ -145,8 +146,8 @@ function renderLists() {
   $('#cp').textContent = `${count(0)}/${maxP}`; $('#cs').textContent = `${count(1)}/${maxS}`;
   const html = [[], []];
   for (const f of ctx.families) {
-    const hay = (f.text + ' ' + f.tags.join(' ')).toLowerCase();
-    if (!q.every(w => hay.includes(w))) continue;
+    const hay = f.hay || (f.hay = [...f.members, ...f.bench].map(x => x.m.x).concat(f.tags).join(' ').toLowerCase());
+    if (!modMatch(hay, q)) continue;
     const ls = f.members.map(m => m.m.l), n = f.members.length;
     const taken = S.targets.some(t => t.key === f.key);
     const badges = (f.inf ? `<span class="tag inf">${f.inf}</span>` : '') +
@@ -289,8 +290,49 @@ function renderFoot() {
     Jeszcze nieobsługiwane: harvest, mody veiled (także te odkrywane u Jun), pozostałe przepisy beastcraftingu, eldritch, recombinatory, metacraft (np. „Prefixes Cannot Be Changed”), cluster jewele i mody dostępne wyłącznie z fossili innych niż Faceted.`;
 }
 
+// ---------- aktualizacja z GitHuba ----------
+let updReady = false;
+async function onUpdate() {
+  const btn = $('#upd');
+  const say = (t, warn) => { btn.textContent = t; btn.classList.toggle('warn', !!warn); };
+  btn.disabled = true;
+  try {
+    if (!updReady) {
+      say('Sprawdzam…');
+      const c = await fetch('/api/update/check').then(r => r.json());
+      if (c.error) throw new Error(c.error);
+      if (c.repo === false) { say('Ta kopia nie pochodzi z GitHuba (pobierz ją przez git clone)', true); btn.title = 'git clone https://github.com/hubert372/poe-craft'; return; }
+      if (!c.behind) { say('Masz najnowszą wersję'); setTimeout(() => say('Sprawdź aktualizację'), 4000); return; }
+      updReady = true; btn.title = c.changes.join('\n');
+      say(`Pobierz aktualizację (${c.behind})`);
+    } else {
+      say('Pobieram…');
+      const u = await fetch('/api/update', { method: 'POST' }).then(r => r.json());
+      if (u.error) throw new Error(u.error);
+      say('Zaktualizowano, odświeżam…');
+      // po restarcie serwera czekamy, aż znów odpowiada
+      for (let i = 0; i < 40; i++) {
+        await new Promise(r => setTimeout(r, 700));
+        if (await fetch('/api/version').then(r => r.ok).catch(() => false)) break;
+      }
+      location.reload();
+    }
+  } catch (e) {
+    say('Aktualizacja nieudana – najedź, by zobaczyć błąd', true); btn.title = String(e.message || e); updReady = false;
+  } finally { btn.disabled = false; }
+}
+
+// wyszukiwarka modów: "lvl" = "level", pomija znaki # + %, toleruje końcówki -s/-ed (support/supported)
+const SYN = { lvl: 'level', lv: 'level', res: 'resistance', resist: 'resistance', ms: 'movement speed', as: 'attack speed', crit: 'critical', multi: 'multiplier', es: 'energy shield', dmg: 'damage', phys: 'physical', ele: 'elemental' };
+const stem = w => w.replace(/(ed|es|s)$/, '');
+function modQuery(q) {
+  return q.toLowerCase().replace(/[#+%]/g, ' ').split(/\s+/).filter(Boolean).map(w => SYN[w] || w);
+}
+const modMatch = (hay, words) => words.every(w => hay.includes(w) || (w.length > 3 && hay.includes(stem(w))));
+
 // ---------- zdarzenia ----------
 function bind() {
+  $('#upd').addEventListener('click', onUpdate);
   $('#league').addEventListener('change', e => { S.league = e.target.value; store.set('league', S.league); loadPrices(); });
   $('#item').addEventListener('click', e => {
     const t = e.target.closest('button'); if (!t) return;
