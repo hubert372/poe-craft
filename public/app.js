@@ -90,9 +90,9 @@ function renderItem() {
   if (S.baseId) {
     const b = base(), inf = D.extras.classes[b.c]?.inf || {};
     const req = b.r ? [b.r[0] > 1 ? `poziom ${b.r[0]}` : '', b.r[1] ? `${b.r[1]} Str` : '', b.r[2] ? `${b.r[2]} Dex` : '', b.r[3] ? `${b.r[3]} Int` : ''].filter(Boolean).join(' · ') : '';
-    el.innerHTML = `<div class="picked">${img(b)}<div class="grow"><h3>${esc(b.n)}</h3>
-      <div class="dim">${esc(clsName(b.c))}${req ? ' · wymaga: ' + req : ''}</div>
-      <button data-act="change" style="margin-top:6px">Zmień przedmiot</button></div></div>
+    el.innerHTML = `<button class="back" data-act="change">‹ Wróć do wyboru przedmiotu</button>
+      <div class="picked">${img(b)}<div class="grow"><h3>${esc(b.n)}</h3>
+      <div class="dim">${esc(clsName(b.c))}${req ? ' · wymaga: ' + req : ''}</div></div></div>
       ${Object.keys(inf).length ? `<div style="margin-top:14px"><div class="dim small">Influence (opcjonalnie, max 2) – odblokowuje dodatkowe mody</div>
       <div class="chips" style="margin-bottom:0">${Object.keys(inf).map(i => `<button class="chip" data-inf="${i}" aria-pressed="${S.inf.includes(i)}">${i}</button>`).join('')}</div></div>` : ''}`;
     return;
@@ -108,10 +108,17 @@ function renderBases() {
   const list = q ? D.bases.filter(b => b.n.toLowerCase().includes(q)).slice(0, 120) : D.bases.filter(b => b.c === S.cls);
   $('#bases').innerHTML = list.map(b => `<button class="base" data-base="${esc(b.id)}">${img(b)}<span>${esc(b.n)}<small>${q ? esc(clsName(b.c)) + ' · ' : ''}od poz. ${b.d}</small></span></button>`).join('') || '<div class="empty">Brak baz o takiej nazwie.</div>';
 }
-function setBase(id) {
+function setBase(id, push = true) {
   S.baseId = id; S.inf = []; S.targets = []; S.q = '';
   rebuild();
   renderItem();
+  // wpis w historii: przycisk "wstecz" przeglądarki wraca do listy przedmiotów
+  if (push) { try { history.pushState({ base: id }, '', id ? '#przedmiot' : location.pathname); } catch {} }
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function goHome() {
+  if (!S.baseId) return;
+  if (history.state?.base) history.back(); else setBase(null, false);
 }
 function rebuild() {
   ctx = S.baseId ? makeCtx(D, base(), S.inf) : null;
@@ -333,6 +340,8 @@ const modMatch = (hay, words) => words.every(w => hay.includes(w) || (w.length >
 // ---------- zdarzenia ----------
 function bind() {
   $('#upd').addEventListener('click', onUpdate);
+  $('#home').addEventListener('click', goHome);
+  window.addEventListener('popstate', e => setBase(e.state?.base || null, false));
   $('#league').addEventListener('change', e => { S.league = e.target.value; store.set('league', S.league); loadPrices(); });
   $('#item').addEventListener('click', e => {
     const t = e.target.closest('button'); if (!t) return;
@@ -340,7 +349,7 @@ function bind() {
     if (d.cat != null) { S.cat = +d.cat; S.cls = CATS[S.cat][1][0]; S.bq = ''; renderItem(); }
     else if (d.cls) { S.cls = d.cls; S.bq = ''; renderItem(); }
     else if (d.base) setBase(d.base);
-    else if (d.act === 'change') { S.baseId = null; ctx = null; S.targets = []; rebuild(); renderItem(); }
+    else if (d.act === 'change') goHome();
     else if (d.inf) {
       S.inf = S.inf.includes(d.inf) ? S.inf.filter(i => i !== d.inf) : [...S.inf, d.inf].slice(-2);
       rebuild(); renderItem();
