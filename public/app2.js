@@ -83,7 +83,9 @@ async function loadPrices() {
 function renderItem() {
   const el = $('#item');
   if (S.baseId) {
-    el.innerHTML = `<button class="back" data-act="change">‹ Wróć do wyboru przedmiotu</button><div id="pcard"></div>`;
+    el.innerHTML = `<button class="back" data-act="change">‹ Wróć do wyboru przedmiotu</button><div id="pcard"></div>
+      ${(base().sk || []).length > 1 ? `<div style="margin-top:14px"><div class="dim small">Skill na Twoim amulecie (tylko do podglądu – nie wpływa na craft)</div>
+      <div class="chips" style="margin-bottom:0">${base().sk.map(x => `<button class="chip" data-skill="${esc(x)}" aria-pressed="${S.skill === x}">${esc(x)}</button>`).join('')}</div></div>` : ''}`;
     renderCard();
     return;
   }
@@ -99,7 +101,7 @@ function renderCard() {
   const mods = S.targets.map(t => { const f = famOf(t); return { x: f.members[Math.min(t.minIdx, f.members.length - 1)].m.x, g: f.g, kind: f.kind === 'd' ? 'des' : f.kind === 'e' ? 'ess' : '' }; });
   const sk = b.sk || [];
   // kilka skilli na bazie (np. Absent/Lament/Portent Amulet) = lista możliwych; pliki gry nie mówią, jak gra wybiera
-  const notes = sk.length === 1 ? ['Grants Skill: ' + sk[0]] : sk.length ? [`Grants Skill – jeden z ${sk.length}:`, sk.join(' · ')] : [];
+  const notes = sk.length === 1 ? ['Grants Skill: ' + sk[0]] : sk.length ? [S.skill ? 'Grants Skill: ' + S.skill : `Grants Skill: jeden z ${sk.length} (wybierz poniżej)`] : [];
   if (ctx.lim.maxP !== 3 || ctx.lim.maxS !== 3) notes.push(`Mieści ${ctx.lim.maxP} prefiksy i ${ctx.lim.maxS} sufiksy`);
   el.innerHTML = itemCard({ name: b.n, cls: clsName(b.c), img: img(b), props: baseProps(b.p, 2), req: b.r, ilvl: S.targets.length ? ilvlInfo(ctx, S.targets).min : null, notes, implicits: b.im, mods, lim: ctx.lim });
 }
@@ -109,7 +111,7 @@ function renderBases() {
   $('#bases').innerHTML = list.map(b => `<button class="base" data-base="${esc(b.id)}">${img(b)}<span>${esc(b.n)}<small>${q ? esc(clsName(b.c)) + ' · ' : ''}od poz. ${b.d}</small></span></button>`).join('') || '<div class="empty">Brak baz o takiej nazwie.</div>';
 }
 function setBase(id, push = true) {
-  S.baseId = id; S.targets = []; S.q = '';
+  S.baseId = id; S.targets = []; S.q = ''; S.skill = null;
   ctx = id ? makeCtx(D, base()) : null;
   touch();
   $('#sec-mods').hidden = !ctx; $('#sec-ref').hidden = !ctx;
@@ -395,6 +397,7 @@ function bind() {
     if (d.cat != null) { S.cat = +d.cat; S.cls = CATS[S.cat][1][0]; S.bq = ''; renderItem(); }
     else if (d.cls) { S.cls = d.cls; S.bq = ''; renderItem(); }
     else if (d.base) setBase(d.base);
+    else if (d.skill) { S.skill = S.skill === d.skill ? null : d.skill; renderItem(); }
     else if (d.act === 'change') goHome();
   });
   $('#item').addEventListener('input', e => { if (e.target.id === 'bq') { S.bq = e.target.value; renderBases(); } });
