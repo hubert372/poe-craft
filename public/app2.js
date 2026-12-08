@@ -103,6 +103,8 @@ function renderItem() {
 const CAT_TAGS = { Attack: 'attack', Attribute: 'attribute', Caster: 'caster', Chaos: 'chaos', Cold: 'cold', Fire: 'fire', Life: 'life', Lightning: 'lightning', Mana: 'mana', Minion: 'minion', Physical: 'physical', Speed: 'speed', Armour: 'defences' };
 const catalysts = () => D.extras.currency.filter(x => x.cat === 'Catalysty (biżuteria)').map(x => ({ n: x.n, tag: CAT_TAGS[Object.keys(CAT_TAGS).find(k => x.desc.includes('enhances ' + k))] })).filter(x => x.tag);
 const hasQuality = () => ctx && (base().c === 'Ring' || base().c === 'Amulet');
+const catsFor = m => catalysts().filter(c => m.tg.includes(c.tag)).map(c => c.n);
+const catNote = m => { const c = catsFor(m); return c.length ? `Catalyst: ${c.join(' albo ')}.` : 'Żaden catalyst nie podbija tego moda (mod nie ma w plikach gry pasującego tagu).'; };
 function maxQuality() {
   let q = 20;
   for (const x of base().im) { const m = x.match(/\+(\d+)% to Maximum Quality/); if (m) q += +m[1]; }
@@ -216,7 +218,7 @@ function renderSelected() {
     return `<div class="sel"><div class="row"><span class="mod grow">${esc(one(f.members[t.minIdx].m.x))}</span>${badges(f)}
       <span class="tag">${f.g ? 'sufiks' : 'prefiks'}</span><button data-rm="${i}">Usuń</button></div>
       ${f.members.length > 1 ? `<select data-tier="${i}" aria-label="Minimalny tier">${opts}</select>` : ''}
-      <div class="how">${esc(howText(f, t))}</div></div>`;
+      <div class="how">${esc(howText(f, t))}${hasQuality() ? ' ' + esc(catNote(f.members[Math.min(t.minIdx, f.members.length - 1)].m)) : ''}</div></div>`;
   }).join('') : '<div class="empty" style="padding-top:0">Wybierz z list poniżej mody, które przedmiot ma mieć. Na listach są też mody Desecrated (z kości) i mody dostępne tylko z esencji albo alloyów.</div>';
 }
 
@@ -375,6 +377,12 @@ function renderRef() {
       const hit = mods.filter(m => m.tg.includes(tag));
       return [esc(x.n), esc(x.desc) + (hit.length ? `<div class="how">Wzmacnia Twoje mody: ${hit.map(m => esc(one(m.x))).join(' · ')}</div>` : '')];
     }));
+    if (!jewel) {
+      const fams = ctx.families.filter(f => f.kind !== 'd' || true);
+      q += '<h4>Które mody tej bazy podbija który catalyst</h4>' + tbl(catalysts().map(cc => [esc(cc.n), fams.filter(f => f.tags.includes(cc.tag)).map(f => `<span class="mod">${esc(one(f.text))}</span>`).join('<br>') || '<span class="dim">żaden mod tej bazy</span>']));
+      const none = fams.filter(f => !catalysts().some(cc => f.tags.includes(cc.tag)));
+      q += `<h4>Mody bez catalysta (${none.length})</h4><div class="how">${none.map(f => esc(one(f.text))).join(' · ')}</div>`;
+    }
     q += '<p class="how">Essence of the Breach daje biżuterii +20% do maksymalnej jakości (od 1.0.0 jako mod Fractured). Omen of Catalysing Exaltation zużywa jakość z catalysta, żeby Exalted Orb chętniej dodał mod pasującego typu.</p>';
   }
   if (q) h += sec('Jakość' + (jewellery || jewel ? ' i catalysty' : ''), 'twardy limit jakości przedmiotu od 1.0.0: 50%', q);
