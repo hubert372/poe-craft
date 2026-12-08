@@ -97,7 +97,9 @@ function renderCard() {
   const el = $('#pcard'); if (!el || !ctx) return;
   const b = base();
   const mods = S.targets.map(t => { const f = famOf(t); return { x: f.members[Math.min(t.minIdx, f.members.length - 1)].m.x, g: f.g, kind: f.kind === 'd' ? 'des' : f.kind === 'e' ? 'ess' : '' }; });
-  const notes = (b.sk || []).length === 1 ? ['Grants Skill: ' + b.sk[0]] : []; // kilka skilli na bazie = lista możliwych, gra nie mówi, który wypadnie
+  const sk = b.sk || [];
+  // kilka skilli na bazie (np. Absent/Lament/Portent Amulet) = lista możliwych; pliki gry nie mówią, jak gra wybiera
+  const notes = sk.length === 1 ? ['Grants Skill: ' + sk[0]] : sk.length ? [`Grants Skill – jeden z ${sk.length}:`, sk.join(' · ')] : [];
   if (ctx.lim.maxP !== 3 || ctx.lim.maxS !== 3) notes.push(`Mieści ${ctx.lim.maxP} prefiksy i ${ctx.lim.maxS} sufiksy`);
   el.innerHTML = itemCard({ name: b.n, cls: clsName(b.c), img: img(b), props: baseProps(b.p, 2), req: b.r, ilvl: S.targets.length ? ilvlInfo(ctx, S.targets).min : null, notes, implicits: b.im, mods, lim: ctx.lim });
 }
