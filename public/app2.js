@@ -85,7 +85,10 @@ function renderItem() {
   if (S.baseId) {
     el.innerHTML = `<button class="back" data-act="change">‹ Wróć do wyboru przedmiotu</button><div id="pcard"></div>
       ${(base().sk || []).length > 1 ? `<div style="margin-top:14px"><div class="dim small">Skill na Twoim amulecie (tylko do podglądu – nie wpływa na craft)</div>
-      <div class="chips" style="margin-bottom:0">${base().sk.map(x => `<button class="chip" data-skill="${esc(x)}" aria-pressed="${S.skill === x}">${skImg(base(), x)}${esc(x)}</button>`).join('')}</div></div>` : ''}`;
+      <div class="chips" style="margin-bottom:0">${base().sk.map(x => `<button class="chip" data-skill="${esc(x)}" aria-pressed="${S.skill === x}">${skImg(base(), x)}${esc(x)}</button>`).join('')}</div></div>` : ''}
+      ${hasQuality() ? `<div class="row" style="margin-top:14px"><label class="dim small">Catalyst <select id="cat"><option value="">brak</option>${catalysts().map(c => `<option${S.cat === c.n ? ' selected' : ''}>${esc(c.n)}</option>`).join('')}</select></label>
+      <label class="dim small">Jakość % <input type="number" id="qual" min="0" max="${maxQuality()}" value="${Math.min(S.qual, maxQuality())}" style="width:72px"></label>
+      <span class="dim small grow">Maks. ${maxQuality()}% na tym przedmiocie. Catalyst mnoży wartości modów ze swoim tagiem, wynik jest obcinany w dół (np. +3 poziomy daje +4 dopiero od 34% jakości).</span></div>` : ''}`;
     renderCard();
     return;
   }
@@ -95,18 +98,44 @@ function renderItem() {
     <div class="bases" id="bases"></div>`;
   renderBases();
 }
+// ---------- jakość z catalystów (pierścienie i amulety) ----------
+// Reguła (poe2wiki.net/wiki/Quality): wartość moda × (1 + jakość), wynik obcinany w dół. Catalyst działa na mody z jego tagiem.
+const CAT_TAGS = { Attack: 'attack', Attribute: 'attribute', Caster: 'caster', Chaos: 'chaos', Cold: 'cold', Fire: 'fire', Life: 'life', Lightning: 'lightning', Mana: 'mana', Minion: 'minion', Physical: 'physical', Speed: 'speed', Armour: 'defences' };
+const catalysts = () => D.extras.currency.filter(x => x.cat === 'Catalysty (biżuteria)').map(x => ({ n: x.n, tag: CAT_TAGS[Object.keys(CAT_TAGS).find(k => x.desc.includes('enhances ' + k))] })).filter(x => x.tag);
+const hasQuality = () => ctx && (base().c === 'Ring' || base().c === 'Amulet');
+function maxQuality() {
+  let q = 20;
+  for (const x of base().im) { const m = x.match(/\+(\d+)% to Maximum Quality/); if (m) q += +m[1]; }
+  if (S.targets.some(t => famOf(t).members.some(m => m.id === 'EssenceBreach'))) q += 20; // Essence of the Breach
+  return Math.min(50, q); // twardy limit od 1.0.0
+}
+function scaleText(m, q) {
+  const vals = new Set(m.st.flatMap(s => [Math.abs(s[1]), Math.abs(s[2])]).filter(Boolean).map(String));
+  return m.x.replace(/\d+(?:\.\d+)?/g, n => {
+    if (!vals.has(String(+n))) return n;
+    const dec = (n.split('.')[1] || '').length, f = 10 ** dec;
+    return (Math.floor(+n * (1 + q / 100) * f + 1e-9) / f).toFixed(dec);
+  });
+}
 const skImg = (b, name) => { const i = (b.ski || [])[(b.sk || []).indexOf(name)]; return i ? img({ i }) : ''; };
 function renderCard() {
   const el = $('#pcard'); if (!el || !ctx) return;
   const b = base();
-  const mods = S.targets.map(t => { const f = famOf(t); return { x: f.members[Math.min(t.minIdx, f.members.length - 1)].m.x, g: f.g, kind: f.kind === 'd' ? 'des' : f.kind === 'e' ? 'ess' : '' }; });
+  const cat = hasQuality() && S.qual > 0 ? catalysts().find(c => c.n === S.cat) : null;
+  const q = cat ? Math.min(S.qual, maxQuality()) : 0;
+  const mods = S.targets.map(t => {
+    const f = famOf(t), m = f.members[Math.min(t.minIdx, f.members.length - 1)].m;
+    const boosted = cat && m.tg.includes(cat.tag);
+    return { x: boosted ? scaleText(m, q) : m.x, g: f.g, kind: boosted ? 'cat' : f.kind === 'd' ? 'des' : f.kind === 'e' ? 'ess' : '' };
+  });
+  const props = baseProps(b.p, 2); if (cat) props.push(['Quality', `+${q}% (${cat.n})`]);
   const sk = b.sk || [];
   // kilka skilli na bazie (np. Absent/Lament/Portent Amulet) = lista możliwych; pliki gry nie mówią, jak gra wybiera
   const chosen = sk.length === 1 ? sk[0] : S.skill;
   const skill = chosen ? { name: chosen, img: skImg(b, chosen) } : null;
   const notes = sk.length > 1 && !chosen ? [`Grants Skill: jeden z ${sk.length} (wybierz poniżej)`] : [];
   if (ctx.lim.maxP !== 3 || ctx.lim.maxS !== 3) notes.push(`Mieści ${ctx.lim.maxP} prefiksy i ${ctx.lim.maxS} sufiksy`);
-  el.innerHTML = itemCard({ name: b.n, cls: clsName(b.c), img: img(b), props: baseProps(b.p, 2), req: b.r, ilvl: S.targets.length ? ilvlInfo(ctx, S.targets).min : null, notes, skill, implicits: b.im, mods, lim: ctx.lim });
+  el.innerHTML = itemCard({ name: b.n, cls: clsName(b.c), img: img(b), props, req: b.r, ilvl: S.targets.length ? ilvlInfo(ctx, S.targets).min : null, notes, skill, implicits: b.im, mods, lim: ctx.lim });
 }
 function renderBases() {
   const q = S.bq.trim().toLowerCase();
@@ -114,7 +143,7 @@ function renderBases() {
   $('#bases').innerHTML = list.map(b => `<button class="base" data-base="${esc(b.id)}">${img(b)}<span>${esc(b.n)}<small>${q ? esc(clsName(b.c)) + ' · ' : ''}od poz. ${b.d}</small></span></button>`).join('') || '<div class="empty">Brak baz o takiej nazwie.</div>';
 }
 function setBase(id, push = true) {
-  S.baseId = id; S.targets = []; S.q = ''; S.skill = null;
+  S.baseId = id; S.targets = []; S.q = ''; S.skill = null; S.cat = ''; S.qual = 20;
   ctx = id ? makeCtx(D, base()) : null;
   touch();
   $('#sec-mods').hidden = !ctx; $('#sec-ref').hidden = !ctx;
@@ -404,13 +433,17 @@ function bind() {
     else if (d.act === 'change') goHome();
   });
   $('#item').addEventListener('input', e => { if (e.target.id === 'bq') { S.bq = e.target.value; renderBases(); } });
+  $('#item').addEventListener('change', e => {
+    if (e.target.id === 'cat') S.cat = e.target.value; else if (e.target.id === 'qual') S.qual = Math.max(0, Math.min(maxQuality(), +e.target.value || 0)); else return;
+    renderCard();
+  });
   $('#mods').addEventListener('input', e => { if (e.target.id === 'mq') { S.q = e.target.value; renderLists(); } });
   $('#mods').addEventListener('click', e => {
     const t = e.target.closest('button'); if (!t) return;
     if (t.dataset.add) { const f = ctx.families.find(x => x.key === t.dataset.add); S.targets.push({ key: f.key, minIdx: Math.max(0, Math.min(2, f.members.length - 1)) }); }
     else if (t.dataset.rm != null) S.targets.splice(+t.dataset.rm, 1);
     else return;
-    renderSelected(); renderLists(); touch(); renderRef(); renderCard();
+    renderSelected(); renderLists(); touch(); renderRef(); renderItem();
   });
   $('#mods').addEventListener('change', e => {
     if (e.target.dataset.tier == null) return;
