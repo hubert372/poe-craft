@@ -85,7 +85,7 @@ function renderItem() {
   if (S.baseId) {
     el.innerHTML = `<button class="back" data-act="change">‹ Wróć do wyboru przedmiotu</button><div id="pcard"></div>
       ${(base().sk || []).length > 1 ? `<div style="margin-top:14px"><div class="dim small">Skill na Twoim amulecie (tylko do podglądu – nie wpływa na craft)</div>
-      <div class="chips" style="margin-bottom:0">${base().sk.map(x => `<button class="chip" data-skill="${esc(x)}" aria-pressed="${S.skill === x}">${esc(x)}</button>`).join('')}</div></div>` : ''}`;
+      <div class="chips" style="margin-bottom:0">${base().sk.map(x => `<button class="chip" data-skill="${esc(x)}" aria-pressed="${S.skill === x}">${skImg(base(), x)}${esc(x)}</button>`).join('')}</div></div>` : ''}`;
     renderCard();
     return;
   }
@@ -95,15 +95,18 @@ function renderItem() {
     <div class="bases" id="bases"></div>`;
   renderBases();
 }
+const skImg = (b, name) => { const i = (b.ski || [])[(b.sk || []).indexOf(name)]; return i ? img({ i }) : ''; };
 function renderCard() {
   const el = $('#pcard'); if (!el || !ctx) return;
   const b = base();
   const mods = S.targets.map(t => { const f = famOf(t); return { x: f.members[Math.min(t.minIdx, f.members.length - 1)].m.x, g: f.g, kind: f.kind === 'd' ? 'des' : f.kind === 'e' ? 'ess' : '' }; });
   const sk = b.sk || [];
   // kilka skilli na bazie (np. Absent/Lament/Portent Amulet) = lista możliwych; pliki gry nie mówią, jak gra wybiera
-  const notes = sk.length === 1 ? ['Grants Skill: ' + sk[0]] : sk.length ? [S.skill ? 'Grants Skill: ' + S.skill : `Grants Skill: jeden z ${sk.length} (wybierz poniżej)`] : [];
+  const chosen = sk.length === 1 ? sk[0] : S.skill;
+  const skill = chosen ? { name: chosen, img: skImg(b, chosen) } : null;
+  const notes = sk.length > 1 && !chosen ? [`Grants Skill: jeden z ${sk.length} (wybierz poniżej)`] : [];
   if (ctx.lim.maxP !== 3 || ctx.lim.maxS !== 3) notes.push(`Mieści ${ctx.lim.maxP} prefiksy i ${ctx.lim.maxS} sufiksy`);
-  el.innerHTML = itemCard({ name: b.n, cls: clsName(b.c), img: img(b), props: baseProps(b.p, 2), req: b.r, ilvl: S.targets.length ? ilvlInfo(ctx, S.targets).min : null, notes, implicits: b.im, mods, lim: ctx.lim });
+  el.innerHTML = itemCard({ name: b.n, cls: clsName(b.c), img: img(b), props: baseProps(b.p, 2), req: b.r, ilvl: S.targets.length ? ilvlInfo(ctx, S.targets).min : null, notes, skill, implicits: b.im, mods, lim: ctx.lim });
 }
 function renderBases() {
   const q = S.bq.trim().toLowerCase();

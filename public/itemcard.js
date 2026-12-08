@@ -31,6 +31,7 @@ export function itemCard(o) {
   const reqs = r ? [r[0] > 1 ? `Level <b>${r[0]}</b>` : '', r[1] ? `<b>${r[1]}</b> Str` : '', r[2] ? `<b>${r[2]}</b> Dex` : '', r[3] ? `<b>${r[3]}</b> Int` : ''].filter(Boolean) : [];
   const meta = (reqs.length ? `<div class="pi-prop">Requires: ${reqs.join(', ')}</div>` : '') + (o.ilvl ? `<div class="pi-prop">Item Level: <b>${o.ilvl}</b>+</div>` : '');
   if (meta) blocks.push(meta);
+  if (o.skill) blocks.push(`<div class="pi-skill">${o.skill.img || ''}<span>Grants Skill: <b>${esc(o.skill.name)}</b></span></div>`);
   if (o.notes?.length) blocks.push(o.notes.map(x => `<div class="pi-note">${esc(x)}</div>`).join(''));
   if (o.implicits?.length) blocks.push(o.implicits.flatMap(x => String(x).split('\n')).map(x => `<div class="pi-impl">${num(x)}</div>`).join(''));
   const line = m => `<div class="pi-mod ${m.kind || ''}"><span class="pi-side">${m.g ? 'S' : 'P'}</span>${String(m.x).split('\n').map(num).join('<br>')}${m.kind && KIND[m.kind] ? `<span class="pi-kind">${KIND[m.kind]}</span>` : ''}</div>`;

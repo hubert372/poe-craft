@@ -49,6 +49,7 @@ for (const [id, b] of Object.entries(bases)) {
     i: (b.visual_identity?.dds_file || '').replace(/\.dds$/, ''),
     im: (b.implicits || []).map(x => clean(mods[x]?.text)).filter(Boolean),
     sk: (b.skills_granted || []).map(x => bases[x]?.name).filter(Boolean),
+    ski: (b.skills_granted || []).filter(x => bases[x]?.name).map(x => { const d = bases[x].visual_identity?.dds_file || ''; return /BlankGem/.test(d) ? '' : d.replace(/\.dds$/, ''); }),
     p: Object.keys(props).length ? props : null,
     r: b.requirements ? [b.requirements.level || 0, b.requirements.strength || 0, b.requirements.dexterity || 0, b.requirements.intelligence || 0] : null,
   });
