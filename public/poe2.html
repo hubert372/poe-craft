@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Craft – przewodnik craftu PoE 2</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="nav">
+  <div class="nav-in">
+    <button id="home" class="nav-title" title="Wróć do wyboru przedmiotu">Craft</button>
+    <nav class="games"><a href="index.html">PoE 1</a><a class="on" href="poe2.html">PoE 2</a></nav>
+    <div class="nav-right">
+      <button id="upd" class="small">Sprawdź aktualizację</button>
+      <span id="pstat" class="dim small"></span>
+      <select id="league" aria-label="Liga"></select>
+    </div>
+  </div>
+</header>
+<main>
+  <h1 class="large">Co chcesz scraftować w PoE 2?</h1>
+  <p class="lead">Wybierz przedmiot i mody. Aplikacja porówna metody, pobierze ceny z poe.ninja i rozpisze craft krok po kroku.</p>
+  <div class="banner" id="banner" hidden></div>
+
+  <section>
+    <h2><span class="num"><i>1</i></span> Przedmiot</h2>
+    <div class="card" id="item"></div>
+  </section>
+  <section id="sec-mods" hidden>
+    <h2><span class="num"><i>2</i></span> Mody</h2>
+    <div class="card" id="mods"></div>
+  </section>
+  <section id="sec-run" hidden>
+    <h2><span class="num"><i>3</i></span> Item level i obliczenia</h2>
+    <div class="card" id="run"></div>
+  </section>
+  <section id="sec-res" hidden>
+    <h2><span class="num"><i>4</i></span> Metody</h2>
+    <div id="res"></div>
+  </section>
+  <section id="sec-ref" hidden>
+    <h2><span class="num"><i>5</i></span> Wszystkie opcje craftu</h2>
+    <div id="ref"></div>
+  </section>
+  <footer id="foot" class="dim small"></footer>
+</main>
+<script type="module" src="app2.js"></script>
+</body>
+</html>

@@ -31,3 +31,20 @@ Harvest, mody veiled, eldritch, recombinatory, metacraft, cluster jewele, mody d
 ## Przyjęte założenia
 
 Dwóch liczb nie ma w plikach gry i są wzięte z ustaleń społeczności (plik `public/engine.js`, stała `RULES`): rozkład liczby modów na rare (4/5/6 w proporcji 8:3:1; jewele 3/4 w proporcji 65:35) oraz 50% szans na dwa mody po Orb of Alteration.
+
+## Tryb PoE 2
+
+Przełącznik „PoE 1 / PoE 2” jest w lewym górnym rogu (strona `poe2.html`).
+
+- Dane: pliki gry z repoe-fork/poe2 (`npm run update-data-poe2`). Obecnie wersja 0.5.5.10 – dane dla 1.0.0 pojawią się po aktualizacji tego repozytorium.
+- Obsługiwane: bronie, pancerze, biżuteria, kołczany i jewele; mody losowe, mody Desecrated (kości z Abyss, omeny lichów, Altered Collarbone z Breach), mody tylko z esencji Perfect/skorumpowanych i z alloyów.
+- Metody liczone symulacją: same orby, orby + omeny, esencja na start, esencja na start + omeny. Waluty Greater/Perfect są dobierane automatycznie.
+- Sekcja „Wszystkie opcje craftu”: waluty i omeny z opisami z gry, esencje i alloye dla klasy, mody Desecrated, runy/soul core'y/idole, jakość i catalysty, enchanty z Vaal Orba.
+- Ceny: poe.ninja PoE2, przeliczone na Exalted Orb.
+
+Ograniczenia:
+
+- Gra nie udostępnia wag modów PoE2, więc szanse są liczone przy równych wagach (orientacyjnie).
+- Przypisanie esencji i alloyów do modów nie występuje w plikach gry – jest spisane ręcznie w `scripts/poe2-essences.mjs` (poe2db, stan 0.5, z poprawkami z patch notes 1.0.0).
+- Założenia spoza plików gry są w stałej `RULES2` w `public/engine2.js`.
+- Nieobsługiwane: flaszki i charmy, waystone'y, tablety, recombinator, Liquid Emotions, Sanctification, nowy materiał z ligi Conquerors of Wraeclast.

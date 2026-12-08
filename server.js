@@ -97,7 +97,47 @@ async function updateApply() {
   return { ...(await version()), updated: before !== after, restart };
 }
 
+// ---------- PoE2: ceny z poe.ninja, przeliczone na Exalted Orb ----------
+const NINJA2 = 'https://poe.ninja/poe2/api/economy';
+const EXCHANGE2 = ['Currency', 'Essences', 'Ritual', 'Abyss', 'Breach', 'Delirium', 'Runes', 'SoulCores', 'Idols', 'Verisium', 'Expedition'];
+async function loadExchange2(league) {
+  const ex = {}, names = {}, src = {};
+  let factor = null, primary = null;
+  for (const type of EXCHANGE2) {
+    let d;
+    try { d = await ninja(`${NINJA2}/exchange/current/overview?league=${encodeURIComponent(league)}&type=${type}`); }
+    catch (e) { if (type === 'Currency') throw e; continue; } // brak jednej kategorii nie blokuje reszty
+    if (type === 'Currency') {
+      primary = d.core?.primary || null;
+      const exLine = (d.lines || []).find(l => l.id === 'exalted');
+      // ceny są w walucie bazowej poe.ninja; przeliczamy na Exalted Orb
+      factor = primary === 'exalted' ? 1 : exLine?.primaryValue ? 1 / exLine.primaryValue : d.core?.rates?.exalted || null;
+      if (!factor) throw new Error('Nie umiem przeliczyć cen poe.ninja na Exalted Orb (waluta bazowa: ' + primary + ')');
+      if (primary) { ex[primary] = factor; src[primary] = type; }
+    }
+    const label = {};
+    for (const it of [...(d.core?.items || []), ...(d.items || [])]) if (it && it.id) label[it.id] = it.name || it.text || null;
+    for (const l of d.lines || []) {
+      if (typeof l.primaryValue !== 'number') continue;
+      ex[l.id] = l.primaryValue * factor; src[l.id] = type;
+      if (label[l.id]) names[label[l.id].toLowerCase()] = l.id;
+    }
+  }
+  ex.exalted = 1;
+  return { ex, names, src, divine: ex.divine || null, primary };
+}
+
 const api = {
+  '/api/leagues2': async () => (await cached('leagues2', 60 * 60e3, () => ninja(`${NINJA2}/leagues`))).data,
+  '/api/prices2': async q => {
+    const league = q.get('league');
+    if (!league) throw new Error('Brak parametru league');
+    const errors = [];
+    let exch = null;
+    try { exch = await cached('exchange2-' + league, TTL, () => loadExchange2(league)); } catch (e) { errors.push(String(e.message)); }
+    if (exch?.stale) errors.push('Pokazuję ostatnie zapisane ceny (poe.ninja niedostępny): ' + exch.stale);
+    return { league, fetchedAt: exch?.at || null, ...(exch?.data || { ex: {}, names: {}, src: {}, divine: null }), errors };
+  },
   '/api/version': version,
   '/api/update/check': updateCheck,
   '/api/update': async (q, req) => { if (req.method !== 'POST') throw new Error('Użyj POST'); return updateApply(); },
