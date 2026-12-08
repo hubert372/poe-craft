@@ -34,7 +34,11 @@ const famKey = m => m.g + '|' + m.st.map(s => s[0]).join(',');
 // ---------- kontekst: baza ----------
 export function makeCtx(D, base) {
   const tags = new Set(base.t);
-  const lim = LIMITS2[base.dm] || LIMITS2.item;
+  const lim = { ...(LIMITS2[base.dm] || LIMITS2.item) };
+  for (const x of base.im || []) {
+    const p = x.match(/([+-]\d+) Prefix Modifiers? allowed/i), s = x.match(/([+-]\d+) Suffix Modifiers? allowed/i);
+    if (p) lim.maxP = Math.max(0, lim.maxP + +p[1]); if (s) lim.maxS = Math.max(0, lim.maxS + +s[1]);
+  }
   const pool = [], des = [];
   for (const [id, m] of Object.entries(D.mods)) {
     if (m.k === 'n' && m.dm === base.dm && firstMatch(m.sw, tags) > 0) pool.push({ id, m });

@@ -41,6 +41,7 @@ for (const [id, b] of Object.entries(bases)) {
     id, n: b.name, c: b.item_class, dm: b.domain, t: b.tags, d: b.drop_level,
     i: dds.replace(/\.dds$/, ''),
     p: pickProps(b.properties),
+    im: (b.implicits || []).map(x => (mods[x]?.text || '').replace(/\[(?:[^\]|]*\|)?([^\]]*)\]/g, '$1')).filter(Boolean),
     r: b.requirements ? [b.requirements.level || 0, b.requirements.strength || 0, b.requirements.dexterity || 0, b.requirements.intelligence || 0] : null,
   });
 }

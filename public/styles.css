@@ -150,3 +150,24 @@ details.ref > div { padding: 0 16px 14px; }
 .ref td.nm { white-space: nowrap; color: var(--cur); width: 1%; padding-right: 16px; }
 .banner { border: 1px solid #5c3d17; background: rgba(224, 145, 58, .08); border-radius: var(--r); padding: 10px 14px; margin: 14px 0 0; font-size: 14px; }
 .how { font-size: 13px; color: var(--dim); margin-top: 6px; }
+
+/* karta przedmiotu jak tooltip w grze */
+.poe-item { --rc: #c8c8c8; --rb: #6f6a61; max-width: 520px; margin: 0 auto; background: rgba(0, 0, 0, .86); border: 1px solid var(--rb); box-shadow: 0 8px 30px rgba(0, 0, 0, .6); font-family: var(--serif); text-align: center; }
+.poe-item.magic { --rc: #8888ff; --rb: #40407a; } .poe-item.rare { --rc: #ffff77; --rb: #8a7a2a; }
+.pi-head { position: relative; padding: 7px 44px; color: var(--rc); font-size: 21px; letter-spacing: .02em; line-height: 1.2; border-bottom: 1px solid var(--rb);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--rc) 16%, transparent) 20%, color-mix(in srgb, var(--rc) 16%, transparent) 80%, transparent), #0b0a09; }
+.pi-head small { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font: 600 10px "Segoe UI", sans-serif; text-transform: uppercase; letter-spacing: .08em; opacity: .7; }
+.pi-body { display: flex; gap: 14px; align-items: center; padding: 10px 14px 12px; }
+.pi-img { flex: none; width: 78px; display: grid; place-items: center; }
+.pi-img img { max-width: 78px; max-height: 130px; object-fit: contain; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .8)); }
+.pi-txt { flex: 1; min-width: 0; font-size: 15px; line-height: 1.45; color: #7f7f7f; }
+.pi-txt b { color: #fff; font-weight: 400; }
+.pi-dim { color: #7f7f7f; } .pi-prop { color: #7f7f7f; }
+.pi-note { color: #aa9e82; font-size: 14px; }
+.pi-sep { height: 1px; margin: 7px auto; width: 82%; background: linear-gradient(90deg, transparent, var(--rb), transparent); }
+.pi-impl, .pi-mod { color: #8888ff; position: relative; padding: 0 26px; } .pi-impl b, .pi-mod b { color: #8888ff; }
+.pi-mod.des, .pi-mod.des b { color: #6fd3a8; } .pi-mod.craft, .pi-mod.craft b, .pi-mod.beast, .pi-mod.beast b { color: #b4b4ff; } .pi-mod.ess, .pi-mod.ess b { color: #e0913a; }
+.pi-side { position: absolute; left: 0; top: 2px; font: 600 10px "Segoe UI", sans-serif; color: #6b6455; border: 1px solid #3a3226; border-radius: 2px; padding: 0 4px; line-height: 15px; }
+.pi-kind { font: 11px "Segoe UI", sans-serif; color: #6b6455; margin-left: 6px; }
+.pi-free { position: relative; padding: 0 26px; color: #4d483e; font-style: italic; font-size: 14px; }
+@media (max-width: 520px) { .pi-body { flex-direction: column; } }

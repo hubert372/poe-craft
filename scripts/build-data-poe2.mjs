@@ -41,13 +41,14 @@ for (const [id, b] of Object.entries(bases)) {
   if (/\[DNT\]/.test(b.name) || b.tags.includes('demigods') || id.endsWith('JewelTimeless')) continue;
   if (b.item_class !== 'Jewel' && b.tags.includes('not_for_sale')) continue;
   const p = b.properties || {}, props = {};
-  for (const k of ['armour', 'evasion', 'energy_shield', 'attack_time', 'critical_strike_chance', 'physical_damage_min', 'physical_damage_max']) {
+  for (const k of ['armour', 'evasion', 'energy_shield', 'ward', 'block', 'attack_time', 'critical_strike_chance', 'physical_damage_min', 'physical_damage_max']) {
     const v = p[k]; if (v != null) props[k] = typeof v === 'object' ? [v.min, v.max] : v;
   }
   outBases.push({
     id, n: b.name, c: b.item_class, dm: b.item_class === 'Jewel' ? 'misc' : 'item', t: b.tags, d: b.drop_level,
     i: (b.visual_identity?.dds_file || '').replace(/\.dds$/, ''),
     im: (b.implicits || []).map(x => clean(mods[x]?.text)).filter(Boolean),
+    sk: (b.skills_granted || []).map(x => bases[x]?.name).filter(Boolean),
     p: Object.keys(props).length ? props : null,
     r: b.requirements ? [b.requirements.level || 0, b.requirements.strength || 0, b.requirements.dexterity || 0, b.requirements.intelligence || 0] : null,
   });

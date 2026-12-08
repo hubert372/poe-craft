@@ -3,6 +3,7 @@ import { makeCtx, ilvlInfo, resolveTargets, RULES2 } from './engine2.js';
 import { makePrice, priceId } from './prices2.js';
 import { buildSteps } from './guide2.js';
 import { modRegex } from './regex.js';
+import { itemCard, baseProps } from './itemcard.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -82,12 +83,8 @@ async function loadPrices() {
 function renderItem() {
   const el = $('#item');
   if (S.baseId) {
-    const b = base();
-    const req = b.r ? [b.r[0] > 1 ? `poziom ${b.r[0]}` : '', b.r[1] ? `${b.r[1]} Str` : '', b.r[2] ? `${b.r[2]} Dex` : '', b.r[3] ? `${b.r[3]} Int` : ''].filter(Boolean).join(' · ') : '';
-    el.innerHTML = `<button class="back" data-act="change">‹ Wróć do wyboru przedmiotu</button>
-      <div class="picked">${img(b)}<div class="grow"><h3>${esc(b.n)}</h3>
-      <div class="dim">${esc(clsName(b.c))}${req ? ' · wymaga: ' + req : ''}</div>
-      ${b.im.length ? `<div class="how">Implicit: ${b.im.map(x => esc(one(x))).join(' · ')}</div>` : ''}</div></div>`;
+    el.innerHTML = `<button class="back" data-act="change">‹ Wróć do wyboru przedmiotu</button><div id="pcard"></div>`;
+    renderCard();
     return;
   }
   el.innerHTML = `<div class="seg">${CATS.map((c, i) => `<button data-cat="${i}" aria-pressed="${i === S.cat}">${c[0]}</button>`).join('')}</div>
@@ -95,6 +92,14 @@ function renderItem() {
     <input type="search" id="bq" placeholder="Szukaj bazy po nazwie (we wszystkich kategoriach)" value="${esc(S.bq)}">
     <div class="bases" id="bases"></div>`;
   renderBases();
+}
+function renderCard() {
+  const el = $('#pcard'); if (!el || !ctx) return;
+  const b = base();
+  const mods = S.targets.map(t => { const f = famOf(t); return { x: f.members[Math.min(t.minIdx, f.members.length - 1)].m.x, g: f.g, kind: f.kind === 'd' ? 'des' : f.kind === 'e' ? 'ess' : '' }; });
+  const notes = (b.sk || []).length === 1 ? ['Grants Skill: ' + b.sk[0]] : []; // kilka skilli na bazie = lista możliwych, gra nie mówi, który wypadnie
+  if (ctx.lim.maxP !== 3 || ctx.lim.maxS !== 3) notes.push(`Mieści ${ctx.lim.maxP} prefiksy i ${ctx.lim.maxS} sufiksy`);
+  el.innerHTML = itemCard({ name: b.n, cls: clsName(b.c), img: img(b), props: baseProps(b.p, 2), req: b.r, ilvl: S.targets.length ? ilvlInfo(ctx, S.targets).min : null, notes, implicits: b.im, mods, lim: ctx.lim });
 }
 function renderBases() {
   const q = S.bq.trim().toLowerCase();
@@ -397,12 +402,12 @@ function bind() {
     if (t.dataset.add) { const f = ctx.families.find(x => x.key === t.dataset.add); S.targets.push({ key: f.key, minIdx: Math.max(0, Math.min(2, f.members.length - 1)) }); }
     else if (t.dataset.rm != null) S.targets.splice(+t.dataset.rm, 1);
     else return;
-    renderSelected(); renderLists(); touch(); renderRef();
+    renderSelected(); renderLists(); touch(); renderRef(); renderCard();
   });
   $('#mods').addEventListener('change', e => {
     if (e.target.dataset.tier == null) return;
     S.targets[+e.target.dataset.tier].minIdx = +e.target.value;
-    renderSelected(); touch(); renderRef();
+    renderSelected(); touch(); renderRef(); renderCard();
   });
   $('#run').addEventListener('click', e => { if (e.target.id === 'go' && !S.busy) run(); });
   $('#run').addEventListener('change', e => { if (e.target.id === 'ilvl') { S.ilvl = +e.target.value || null; S.results = null; $('#sec-res').hidden = true; } });

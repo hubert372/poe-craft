@@ -2,6 +2,7 @@ import { makeCtx, ilvlInfo, resolveTargets, materials } from './engine.js';
 import { makePrice, basePrice, priceId } from './prices.js';
 import { buildSteps, fmtPct } from './guide.js';
 import { modRegex } from './regex.js';
+import { itemCard, baseProps } from './itemcard.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -91,10 +92,10 @@ function renderItem() {
     const b = base(), inf = D.extras.classes[b.c]?.inf || {};
     const req = b.r ? [b.r[0] > 1 ? `poziom ${b.r[0]}` : '', b.r[1] ? `${b.r[1]} Str` : '', b.r[2] ? `${b.r[2]} Dex` : '', b.r[3] ? `${b.r[3]} Int` : ''].filter(Boolean).join(' · ') : '';
     el.innerHTML = `<button class="back" data-act="change">‹ Wróć do wyboru przedmiotu</button>
-      <div class="picked">${img(b)}<div class="grow"><h3>${esc(b.n)}</h3>
-      <div class="dim">${esc(clsName(b.c))}${req ? ' · wymaga: ' + req : ''}</div></div></div>
+      <div id="pcard"></div>
       ${Object.keys(inf).length ? `<div style="margin-top:14px"><div class="dim small">Influence (opcjonalnie, max 2) – odblokowuje dodatkowe mody</div>
       <div class="chips" style="margin-bottom:0">${Object.keys(inf).map(i => `<button class="chip" data-inf="${i}" aria-pressed="${S.inf.includes(i)}">${i}</button>`).join('')}</div></div>` : ''}`;
+    renderCard();
     return;
   }
   el.innerHTML = `<div class="seg">${CATS.map((c, i) => `<button data-cat="${i}" aria-pressed="${i === S.cat}">${c[0]}</button>`).join('')}</div>
@@ -168,7 +169,18 @@ function renderLists() {
   $('#lp').innerHTML = html[0].join('') || '<div class="empty" style="padding:14px">Brak pasujących prefiksów.</div>';
   $('#ls').innerHTML = html[1].join('') || '<div class="empty" style="padding:14px">Brak pasujących sufiksów.</div>';
 }
+function renderCard() {
+  const el = $('#pcard'); if (!el || !ctx || !S.baseId) return;
+  const b = base();
+  const mods = S.targets.map(t => {
+    const f = ctx.families.find(x => x.key === t.key), bo = f.bench[t.benchIdx || 0] || f.bench[0];
+    const viaBench = (t.bench || !f.members.length) && bo;
+    return { x: viaBench ? bo.m.x : f.members[Math.min(t.minIdx, f.members.length - 1)].m.x, g: f.g, kind: viaBench ? (bo.kind === 'beast' ? 'beast' : 'craft') : '' };
+  });
+  el.innerHTML = itemCard({ name: b.n, cls: clsName(b.c), img: img(b), props: baseProps(b.p, 1), req: b.r, ilvl: null, notes: S.inf.length ? ['Influence: ' + S.inf.join(', ')] : [], implicits: b.im || [], mods, lim: ctx.lim });
+}
 function renderSelected() {
+  renderCard();
   const anyBench = S.targets.findIndex(t => t.bench && ctx.families.find(x => x.key === t.key).bench[0]?.kind === 'bench');
   $('#selbox').innerHTML = S.targets.length ? S.targets.map((t, i) => {
     const f = ctx.families.find(x => x.key === t.key);

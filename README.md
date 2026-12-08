@@ -13,7 +13,7 @@ poe.ninja prosi, żeby aplikacje przedstawiały się z kontaktem. Możesz go pod
 
 ## Aktualizacja po patchu
 
-`npm run update-data` pobiera aktualne pliki gry z repozytorium repoe-fork/poe1 (wymaga gita) i przebudowuje `public/data/`. Obecne dane: wersja gry 3.30.0.4.3.
+`npm run update-data` pobiera aktualne pliki gry z repozytorium repoe-fork/poe1 (wymaga gita) i przebudowuje `public/data/`. Obecne dane: wersja gry 3.30.0.6.
 
 `npm test` sprawdza silnik na przypadkach policzonych ręcznie.
 
