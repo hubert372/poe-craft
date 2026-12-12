@@ -36,7 +36,10 @@ Dwóch liczb nie ma w plikach gry i są wzięte z ustaleń społeczności (plik 
 
 Przełącznik „PoE 1 / PoE 2” jest w lewym górnym rogu (strona `poe2.html`).
 
-- Dane: pliki gry z repoe-fork/poe2 (`npm run update-data-poe2`). Obecnie wersja 0.5.5.10 – dane dla 1.0.0 pojawią się po aktualizacji tego repozytorium.
+- Dane: pliki gry z repoe-fork/poe2 (`npm run update-data-poe2`). Obecnie wersja 1.0.0.2.4.
+- Liga Conquerors of Wraeclast: mody Bloodforged z Bloodmarka są liczone; Forgemark jest opisany (waluty i definicje z plików gry).
+- Runy Aldur's Legacy zmieniające pulę modów (Marksman, Decay, Soul, Destruction, Chronomancy, Berserking, +1 sufiks) – do zaznaczenia przy przedmiocie.
+- `node scripts/audit-poe2.mjs` sprawdza, czy każdy mod z plików gry da się wybrać i czy symulacja potrafi go zrobić.
 - Obsługiwane: bronie, pancerze, biżuteria, kołczany i jewele; mody losowe, mody Desecrated (kości z Abyss, omeny lichów, Altered Collarbone z Breach), mody tylko z esencji Perfect/skorumpowanych i z alloyów.
 - Metody liczone symulacją: same orby, orby + omeny, esencja na start, esencja na start + omeny. Waluty Greater/Perfect są dobierane automatycznie.
 - Sekcja „Wszystkie opcje craftu”: waluty i omeny z opisami z gry, esencje i alloye dla klasy, mody Desecrated, runy/soul core'y/idole, jakość i catalysty, enchanty z Vaal Orba.
@@ -47,4 +50,5 @@ Ograniczenia:
 - Gra nie udostępnia wag modów PoE2, więc szanse są liczone przy równych wagach (orientacyjnie).
 - Przypisanie esencji i alloyów do modów nie występuje w plikach gry – jest spisane ręcznie w `scripts/poe2-essences.mjs` (poe2db, stan 0.5, z poprawkami z patch notes 1.0.0).
 - Założenia spoza plików gry są w stałej `RULES2` w `public/engine2.js`.
-- Nieobsługiwane: flaszki i charmy, waystone'y, tablety, recombinator, Liquid Emotions, Sanctification, nowy materiał z ligi Conquerors of Wraeclast.
+- Przypisanie esencja → mod trzyma się id moda (`scripts/poe2-essence-ids.json`), więc wartości zmienione patchem aktualizują się same; nowe esencje trzeba dopisać ręcznie.
+- Nieobsługiwane: flaszki i charmy, waystone'y, tablety, recombinator, Liquid Emotions, Sanctification, Forgemark jako liczona metoda, pule modów z Genesis Tree (genesis_tree_caster / genesis_tree_minion).

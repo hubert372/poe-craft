@@ -9,10 +9,10 @@ const ready = (async () => {
 })();
 
 onmessage = async e => {
-  const { job, baseId, ilvl, targets, P, overrides } = e.data;
+  const { job, baseId, ilvl, targets, P, overrides, extra } = e.data;
   try {
     await ready;
-    const ctx = makeCtx(D, D.bases.find(b => b.id === baseId));
+    const ctx = makeCtx(D, D.bases.find(b => b.id === baseId), extra);
     const res = evaluate(ctx, ilvl, targets, makePrice(P, overrides), t => postMessage({ job, prog: t }));
     postMessage({ job, res });
   } catch (err) {

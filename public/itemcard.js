@@ -40,4 +40,4 @@ export function itemCard(o) {
   return `<div class="poe-item ${rarity}"><div class="pi-head"><span>${esc(o.name)}</span><small>${label}</small></div>
     <div class="pi-body">${o.img ? `<div class="pi-img">${o.img}</div>` : ''}<div class="pi-txt">${blocks.filter(Boolean).join(sep)}</div></div></div>`;
 }
-const KIND = { des: 'desecrated', ess: 'esencja', craft: 'crafted', beast: 'beastcraft', cat: 'z catalystem' };
+const KIND = { des: 'desecrated', ess: 'esencja', craft: 'crafted', beast: 'beastcraft', cat: 'z catalystem', blood: 'bloodforged' };

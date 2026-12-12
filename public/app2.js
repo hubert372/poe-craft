@@ -1,5 +1,5 @@
 // Tryb PoE2.
-import { makeCtx, ilvlInfo, resolveTargets, RULES2 } from './engine2.js';
+import { makeCtx, ilvlInfo, resolveTargets, RULES2, bloodVial, forgeIron, EXTRA_BASE, poolRunes } from './engine2.js';
 import { makePrice, priceId } from './prices2.js';
 import { buildSteps } from './guide2.js';
 import { modRegex } from './regex.js';
@@ -22,7 +22,7 @@ const fmt = x => (x < 1 ? (Math.round(x * 100) / 100).toLocaleString('pl') : x <
 
 const MARTIAL = ['One Hand Mace', 'Two Hand Mace', 'Warstaff', 'Spear', 'Bow', 'Crossbow', 'One Hand Sword', 'Two Hand Sword', 'One Hand Axe', 'Two Hand Axe', 'Dagger', 'Claw', 'Flail', 'Talisman', 'TrapTool'];
 const CASTER = ['Wand', 'Staff', 'Sceptre'];
-const ARMOUR = ['Body Armour', 'Helmet', 'Gloves', 'Boots', 'Shield', 'Buckler', 'Focus'];
+const ARMOUR = ['Body Armour', 'Helmet', 'Gloves', 'Boots', 'TowerShield', 'CrestShield', 'Targe', 'Buckler', 'Focus'];
 const CATS = [['Bronie', MARTIAL], ['Bronie casterów', CASTER], ['Pancerze', ARMOUR], ['Biżuteria', ['Ring', 'Amulet', 'Belt', 'Quiver']], ['Jewele', ['Jewel']]];
 
 let D = null, ctx = null, worker = null;
@@ -86,7 +86,9 @@ function renderItem() {
     el.innerHTML = `<button class="back" data-act="change">‹ Wróć do wyboru przedmiotu</button><div id="pcard"></div>
       ${(base().sk || []).length > 1 ? `<div style="margin-top:14px"><div class="dim small">Skill na Twoim amulecie (tylko do podglądu – nie wpływa na craft)</div>
       <div class="chips" style="margin-bottom:0">${base().sk.map(x => `<button class="chip" data-skill="${esc(x)}" aria-pressed="${S.skill === x}">${skImg(base(), x)}${esc(x)}</button>`).join('')}</div></div>` : ''}
-      ${hasQuality() ? `<div class="row" style="margin-top:14px"><label class="dim small">Catalyst <select id="cat"><option value="">brak</option>${catalysts().map(c => `<option${S.cat === c.n ? ' selected' : ''}>${esc(c.n)}</option>`).join('')}</select></label>
+      ${runesFor(base().c).length ? `<div style="margin-top:14px"><div class="dim small">Runy zmieniające pulę modów (Aldur's Legacy) – zaznacz te, które włożysz w gniazdo</div>
+      <div class="chips" style="margin-bottom:0">${runesFor(base().c).map(r => `<button class="chip" data-rune="${esc(r.n)}" aria-pressed="${S.runes.includes(r.n)}" title="${esc(r.text)}">${esc(r.n)} · ${esc(r.text)}</button>`).join('')}</div></div>` : ''}
+      ${hasQuality() ? `<div class="row" style="margin-top:14px"><label class="dim small">Catalyst <select id="cat"><option value="">brak</option>${catalysts().map(c => `<option${S.catal === c.n ? ' selected' : ''}>${esc(c.n)}</option>`).join('')}</select></label>
       <label class="dim small">Jakość % <input type="number" id="qual" min="0" max="${maxQuality()}" value="${Math.min(S.qual, maxQuality())}" style="width:72px"></label>
       <span class="dim small grow">Maks. ${maxQuality()}% na tym przedmiocie. Catalyst mnoży wartości modów ze swoim tagiem, wynik jest obcinany w dół (np. +3 poziomy daje +4 dopiero od 34% jakości).</span></div>` : ''}`;
     renderCard();
@@ -102,7 +104,7 @@ function renderItem() {
 // Reguła (poe2wiki.net/wiki/Quality): wartość moda × (1 + jakość), wynik obcinany w dół. Catalyst działa na mody z jego tagiem.
 const CAT_TAGS = { Attack: 'attack', Attribute: 'attribute', Caster: 'caster', Chaos: 'chaos', Cold: 'cold', Fire: 'fire', Life: 'life', Lightning: 'lightning', Mana: 'mana', Minion: 'minion', Physical: 'physical', Speed: 'speed', Armour: 'defences' };
 const catalysts = () => D.extras.currency.filter(x => x.cat === 'Catalysty (biżuteria)').map(x => ({ n: x.n, tag: CAT_TAGS[Object.keys(CAT_TAGS).find(k => x.desc.includes('enhances ' + k))] })).filter(x => x.tag);
-const hasQuality = () => ctx && (base().c === 'Ring' || base().c === 'Amulet');
+const hasQuality = () => ctx && (base().c === 'Ring' || base().c === 'Amulet' || base().im.some(x => /Catalysts can be applied/i.test(x)));
 const catsFor = m => catalysts().filter(c => m.tg.includes(c.tag)).map(c => c.n);
 const catNote = m => { const c = catsFor(m); return c.length ? `Catalyst: ${c.join(' albo ')}.` : 'Żaden catalyst nie podbija tego moda (mod nie ma w plikach gry pasującego tagu).'; };
 function maxQuality() {
@@ -120,15 +122,27 @@ function scaleText(m, q) {
   });
 }
 const skImg = (b, name) => { const i = (b.ski || [])[(b.sk || []).indexOf(name)]; return i ? img({ i }) : ''; };
+// runy zmieniające pulę modów (Aldur's Legacy)
+const runesFor = c => { const cats = augCats(c); return poolRunes(D).filter(r => cats.includes(r.cat)); };
+const activeRunes = () => (S.baseId ? runesFor(base().c).filter(r => S.runes.includes(r.n)) : []);
+const runeExtra = () => { const a = activeRunes(); return { tags: a.filter(r => r.tag).map(r => r.tag), dP: a.reduce((s, r) => s + (r.dP || 0), 0), dS: a.reduce((s, r) => s + (r.dS || 0), 0) }; };
+function toggleRune(n) {
+  S.runes = S.runes.includes(n) ? S.runes.filter(x => x !== n) : [...S.runes, n];
+  ctx = makeCtx(D, base(), runeExtra());
+  S.targets = S.targets.filter(t => ctx.families.some(f => f.key === t.key)); // mody z wyłączonej puli znikają
+  while (count(0) > ctx.lim.maxP) S.targets.splice(S.targets.findIndex(t => famOf(t).g === 0), 1);
+  while (count(1) > ctx.lim.maxS) S.targets.splice(S.targets.findIndex(t => famOf(t).g === 1), 1);
+  touch(); renderItem(); renderMods(); renderRef();
+}
 function renderCard() {
   const el = $('#pcard'); if (!el || !ctx) return;
   const b = base();
-  const cat = hasQuality() && S.qual > 0 ? catalysts().find(c => c.n === S.cat) : null;
+  const cat = hasQuality() && S.qual > 0 ? catalysts().find(c => c.n === S.catal) : null;
   const q = cat ? Math.min(S.qual, maxQuality()) : 0;
   const mods = S.targets.map(t => {
     const f = famOf(t), m = f.members[Math.min(t.minIdx, f.members.length - 1)].m;
     const boosted = cat && m.tg.includes(cat.tag);
-    return { x: boosted ? scaleText(m, q) : m.x, g: f.g, kind: boosted ? 'cat' : f.kind === 'd' ? 'des' : f.kind === 'e' ? 'ess' : '' };
+    return { x: boosted ? scaleText(m, q) : m.x, g: f.g, kind: boosted ? 'cat' : f.kind === 'b' ? 'blood' : f.kind === 'd' ? 'des' : f.kind === 'e' ? 'ess' : '' };
   });
   const props = baseProps(b.p, 2); if (cat) props.push(['Quality', `+${q}% (${cat.n})`]);
   const sk = b.sk || [];
@@ -136,6 +150,7 @@ function renderCard() {
   const chosen = sk.length === 1 ? sk[0] : S.skill;
   const skill = chosen ? { name: chosen, img: skImg(b, chosen) } : null;
   const notes = sk.length > 1 && !chosen ? [`Grants Skill: jeden z ${sk.length} (wybierz poniżej)`] : [];
+  for (const r of activeRunes()) notes.push(`${r.n}: ${r.text}`);
   if (ctx.lim.maxP !== 3 || ctx.lim.maxS !== 3) notes.push(`Mieści ${ctx.lim.maxP} prefiksy i ${ctx.lim.maxS} sufiksy`);
   el.innerHTML = itemCard({ name: b.n, cls: clsName(b.c), img: img(b), props, req: b.r, ilvl: S.targets.length ? ilvlInfo(ctx, S.targets).min : null, notes, skill, implicits: b.im, mods, lim: ctx.lim });
 }
@@ -145,7 +160,7 @@ function renderBases() {
   $('#bases').innerHTML = list.map(b => `<button class="base" data-base="${esc(b.id)}">${img(b)}<span>${esc(b.n)}<small>${q ? esc(clsName(b.c)) + ' · ' : ''}od poz. ${b.d}</small></span></button>`).join('') || '<div class="empty">Brak baz o takiej nazwie.</div>';
 }
 function setBase(id, push = true) {
-  S.baseId = id; S.targets = []; S.q = ''; S.skill = null; S.cat = ''; S.qual = 20;
+  S.baseId = id; S.targets = []; S.q = ''; S.skill = null; S.catal = ''; S.qual = 20; S.runes = [];
   ctx = id ? makeCtx(D, base()) : null;
   touch();
   $('#sec-mods').hidden = !ctx; $('#sec-ref').hidden = !ctx;
@@ -171,9 +186,10 @@ const count = g => S.targets.filter(t => famOf(t).g === g).length;
 const boneLabel = f => (f.breach ? 'Altered Collarbone' : ctx.bone);
 
 function badges(f) {
+  if (f.kind === 'b') return '<span class="tag blood">Bloodforged</span>';
   if (f.kind === 'd') return `<span class="tag des">Desecrated</span>${f.lich ? `<span class="tag lich">${f.lich}</span>` : ''}${f.breach ? '<span class="tag lich">Breach</span>' : ''}`;
   if (f.kind === 'e') return `<span class="tag ess">tylko ${f.ess.some(e => /Alloy/.test(e.n)) ? 'alloy' : 'esencja'}</span>`;
-  return f.ess.length ? '<span class="tag">esencja</span>' : '';
+  return (f.pool ? `<span class="tag lich">${esc(f.pool[0].toUpperCase() + f.pool.slice(1))}</span>` : '') + (f.ess.length ? '<span class="tag">esencja</span>' : '');
 }
 function renderMods() {
   $('#mods').innerHTML = `<div id="selbox"></div>
@@ -186,16 +202,17 @@ function renderLists() {
   const q = modQuery(S.q);
   const { maxP, maxS } = ctx.lim;
   const full = [count(0) >= maxP, count(1) >= maxS];
-  const hasDes = S.targets.some(t => famOf(t).kind === 'd');
+  const hasDes = S.targets.some(t => famOf(t).kind === 'd'), hasBlood = S.targets.some(t => famOf(t).kind === 'b');
   $('#cp').textContent = `${count(0)}/${maxP}`; $('#cs').textContent = `${count(1)}/${maxS}`;
   const html = [[], []];
   for (const f of ctx.families) {
-    const hay = f.hay || (f.hay = f.members.map(x => x.m.x).concat(f.tags, f.kind === 'd' ? ['desecrated', f.lich || ''] : [], f.ess.map(e => e.n)).join(' ').toLowerCase());
+    const hay = f.hay || (f.hay = f.members.map(x => x.m.x).concat(f.tags, f.kind === 'd' ? ['desecrated', f.lich || ''] : f.kind === 'b' ? ['bloodforged', 'bloodmark'] : f.pool ? [f.pool] : [], f.ess.map(e => e.n)).join(' ').toLowerCase());
     if (!modMatch(hay, q)) continue;
     const ls = f.members.map(m => m.m.l), n = f.members.length;
     const taken = S.targets.some(t => t.key === f.key);
-    const blocked = f.kind === 'd' && hasDes && !taken;
-    const sub = f.kind === 'd' ? `kość: ${boneLabel(f)} · poziom moda ${ls[0]}${blocked ? ' · przedmiot mieści jeden mod Desecrated' : ''}`
+    const blocked = ((f.kind === 'd' && hasDes) || (f.kind === 'b' && hasBlood)) && !taken;
+    const sub = f.kind === 'b' ? `Bloodmark: ${bloodVial(base().c)} · 1 z ${ctx.bf.length} możliwych${blocked ? ' · przedmiot mieści jeden Bloodmark' : ''}`
+      : f.kind === 'd' ? `kość: ${boneLabel(f)} · poziom moda ${ls[0]}${blocked ? ' · przedmiot mieści jeden mod Desecrated' : ''}`
       : f.kind === 'e' ? f.ess.map(e => e.n).filter((x, i, a) => a.indexOf(x) === i).join(', ')
       : n > 1 ? `${n} tierów · poziom moda ${Math.min(...ls)}–${Math.max(...ls)}` : `poziom moda ${ls[0]}`;
     html[f.g].push(`<button data-add="${esc(f.key)}" ${taken || full[f.g] || blocked ? 'disabled' : ''}>${esc(one(f.text))}${badges(f)}<span class="sub">${esc(sub)}</span></button>`);
@@ -205,6 +222,7 @@ function renderLists() {
 }
 function howText(f, t) {
   const T = resolveTargets(ctx, [t])[0];
+  if (T.type === 'b') return `Mod Bloodforged (liga Conquerors): ${bloodVial(base().c)} w miejsce sufiksu, potem przekucie na Forgemaster's Bench. Losowy 1 z ${ctx.bf.length}, zostaje na stałe.`;
   if (T.type === 'd') return `Mod Desecrated: kość ${boneLabel(f)}, odkrywany w Well of Souls${f.lich ? ` (lich: ${f.lich})` : ''}.`;
   if (T.type === 's') return `Nie losuje się walutą – dodaje go ${T.swap.map(e => e.n).join(' albo ')} (usuwa losowy mod i dodaje ten).`;
   if (T.type === 'u') return `Nie losuje się walutą – daje go tylko ${T.up.map(e => e.n).join(' albo ')} przy zamianie Magic w Rare.`;
@@ -241,7 +259,8 @@ function run() {
   const ilvl = Math.min(100, Math.max(min, S.ilvl ?? rec));
   S.busy = true; S.prog = ''; S.error = null; S.job++;
   S.snap = { job: S.job, ilvl, min, targets: S.targets.map(t => ({ ...t })) };
-  worker.postMessage({ job: S.job, baseId: S.baseId, ilvl, targets: S.snap.targets, P: { ex: P.ex, names: P.names }, overrides: S.overrides });
+  worker.postMessage({ job: S.job, baseId: S.baseId, ilvl, targets: S.snap.targets, P: { ex: P.ex, names: P.names }, overrides: S.overrides, extra: runeExtra() });
+  S.snap.runes = activeRunes();
   renderRun();
 }
 function onWorker(e) {
@@ -284,14 +303,14 @@ function renderRes() {
 }
 function detail(x, price) {
   const r = x.r, b = base();
-  const where = n => (S.overrides[n] != null ? 'cena wpisana ręcznie' : priceId(P, n) ? 'Currency Exchange' : '<span class="warn">brak ceny – wpisz własną</span>');
+  const where = n => (n === EXTRA_BASE ? 'drop albo trade – wpisz cenę bazy' : S.overrides[n] != null ? 'cena wpisana ręcznie' : priceId(P, n) ? 'Currency Exchange' : '<span class="warn">brak ceny – wpisz własną</span>');
   const rows = r.mats.map(([n, q]) => {
     const p = price(n);
     return `<tr><td>${esc(n)}</td><td class="r">${fmt(q)}</td><td class="r"><input type="number" min="0" step="any" data-price="${esc(n)}" value="${p ?? ''}" placeholder="—" aria-label="Cena ${esc(n)}"></td>
       <td class="r">${p == null ? '—' : fmt(p * q) + ' ex'}</td><td class="dim">${where(n)}</td></tr>`;
   }).join('');
   const T = resolveTargets(ctx, S.snap.targets, S.snap.ilvl);
-  const steps = buildSteps(r, { ctx, base: b, ilvl: S.snap.ilvl, minIlvl: S.snap.min, T });
+  const steps = buildSteps(r, { ctx, base: b, ilvl: S.snap.ilvl, minIlvl: S.snap.min, T, runes: S.snap.runes });
   return `<h2>Lista zakupów</h2><div class="card"><table>
     <tr><th>Przedmiot</th><th class="r">Średnio szt.</th><th class="r">Cena / szt. (Exalted)</th><th class="r">Razem</th><th>Skąd</th></tr>
     <tr><td>${esc(b.n)} <span class="dim">(biała, ilvl ${S.snap.ilvl}+)</span></td><td class="r">1</td><td class="r">—</td><td class="r">—</td><td class="dim">drop albo trade</td></tr>
@@ -317,7 +336,11 @@ const firstMatch = (list, tags) => { for (const [tag, w] of list) if (tags.has(t
 function augCats(c) {
   const n = ['All'];
   if (ARMOUR.includes(c)) n.unshift(c, 'Armour');
-  if (c === 'Shield' || c === 'Buckler') n.unshift('Shield or Buckler');
+  if (c === 'Buckler' || c === 'Targe') n.unshift('Buckler or Targe');
+  if (c === 'TowerShield' || c === 'CrestShield') n.unshift('Non-parrying Shields');
+  if (['TowerShield', 'CrestShield', 'Targe'].includes(c)) n.unshift('Shield');
+  if (c === 'One Hand Sword' || c === 'Two Hand Sword') n.unshift('Sword');
+  if (c === 'TrapTool') n.unshift('Trap');
   const extra = { Bow: ['Crossbow Bow or Spear'], Crossbow: ['Crossbow Bow or Spear'], Spear: ['Crossbow Bow or Spear', 'Quarterstaff or Spear'], Warstaff: ['Quarterstaff', 'Quarterstaff or Spear', 'One Hand Mace or Quarterstaff'],
     'One Hand Mace': ['One Hand Mace or Quarterstaff', 'Maces or Talisman'], 'Two Hand Mace': ['Maces or Talisman'], Talisman: ['Maces or Talisman'] };
   if (MARTIAL.includes(c)) n.unshift(c, ...(extra[c] || []), 'Martial Weapon', 'Martial Weapon Wand or Staff', 'Martial Or Caster Weapon');
@@ -340,7 +363,19 @@ function renderRef() {
   let body = '';
   for (const cat of ['Podstawowe', 'Blokowanie i podgląd', 'Korupcja', 'Fluxy (odporności)']) body += `<h4>${cat}</h4>${tbl(curRows(cat))}`;
   body += `<p class="how">Fracturing Orb: od 1.0.0 wymaga co najmniej 4 modów, które da się zablokować; mody Desecrated nie mogą zostać zablokowane. Fluxy od 1.0.0 zamieniają jeden losowy mod odporności, nie wszystkie.</p>
-    <p class="how">Patch 1.0.0 dodał w lidze Conquerors of Wraeclast nowy materiał ze skarbców zamków: przekuwa przedmiot, zastępując niechciane mody losowymi modami Fractured. Patch notes nie podają jego nazwy ani szczegółów, więc aplikacja go jeszcze nie liczy.</p>`;
+`;
+  body += `<h4>Świątynia Atziri (Vaal)</h4>${tbl(curRows('Świątynia Atziri (Vaal)'))}`;
+  // liga
+  {
+    const kw = D.extras.keywords || {}, lc = cur.filter(x => x.cat === 'Liga Conquerors: Forgemark i Bloodmark');
+    const mine = new Set([...forgeIron(c), bloodVial(c), ...(c === 'Amulet' ? ['Bloodvial of Sevira'] : [])]);
+    let l = `<p class="how">Waluty ze skarbców zamków. Pogrubione pasują do tej klasy przedmiotu. Opisy i definicje pochodzą z plików gry.</p>` + tbl(lc.map(x => [mine.has(x.n) ? `<strong>${esc(x.n)}</strong>` : esc(x.n), esc(x.desc || '—')]));
+    l += '<h4>Definicje z gry</h4>' + tbl(Object.values(kw).map(k => [esc(k.term), esc(k.def).replace(/\n+/g, '<br>')]));
+    const bfs = ctx.families.filter(f => f.kind === 'b');
+    l += `<h4>Mody Bloodforged na tej bazie (${bfs.length})</h4>` + (bfs.length ? tbl(bfs.map(f => ['sufiks', `<span class="mod">${esc(one(f.text))}</span>`])) : '<div class="dim">Brak modów Bloodforged dla tej klasy.</div>');
+    l += '<p class="how">Aplikacja układa ścieżkę z Bloodmarkiem (wybierz mod Bloodforged z listy sufiksów). Forgemark jest opisany, ale nie liczony: pliki gry nie mówią, czy nowy mod trafia na tę samą stronę co zastąpiony, ani ile kosztuje przekucie. Upgrading Forgemark działa tylko do item level 35.</p>';
+    h += sec('Liga Conquerors of Wraeclast: Forgemark i Bloodmark', `${lc.length} walut · ${bfs.length} modów Bloodforged`, l, true);
+  }
   h += sec('Waluty', `${cur.filter(x => ['Podstawowe', 'Blokowanie i podgląd', 'Korupcja', 'Fluxy (odporności)'].includes(x.cat)).length} pozycji z opisami z gry`, body);
   // omeny
   h += sec('Omeny', `${cur.filter(x => x.cat === 'Omeny').length} omenów craftingowych`, tbl(curRows('Omeny')) + '<p class="how">W symulacji używane są: Sinistral/Dextral Exaltation, Whittling, Sinistral/Dextral Erasure, Crystallisation, Annulment, Necromancy, omeny lichów, Abyssal Echoes i Light. Pozostałe (Greater Exaltation, Homogenising, Catalysing, Sanctification, Putrefaction, Corruption, Recombination, Alchemy, Coronation) są opisane, ale aplikacja nie układa z nich ścieżki.</p>');
@@ -396,7 +431,7 @@ function renderFoot() {
   $('#foot').innerHTML = `Dane modów: pliki gry PoE2, wersja ${esc(D.extras.version)} (repoe-fork). Ceny: poe.ninja, w Exalted Orb.<br>
     Gra nie udostępnia wag modów PoE2, więc szanse i koszty są liczone przy równych wagach – traktuj je jako orientacyjne.<br>
     Założenia spoza plików gry: Well of Souls pokazuje ${RULES2.revealOptions} opcje, przedmiot mieści jeden mod Desecrated, omen licha gwarantuje jedną z opcji, esencja atrybutów daje losowo jeden z trzech.<br>
-    Jeszcze nieobsługiwane: flaszki i charmy, waystone'y i tablety, recombinator, Liquid Emotions, mody Crafted, Sanctification, nowy materiał z ligi Conquerors of Wraeclast.`;
+    Jeszcze nieobsługiwane: flaszki i charmy, waystone'y i tablety, recombinator, Liquid Emotions, mody Crafted, Sanctification, Forgemark jako liczona metoda (Bloodmark jest liczony).`;
 }
 
 // ---------- aktualizacja z GitHuba ----------
@@ -437,12 +472,13 @@ function bind() {
     if (d.cat != null) { S.cat = +d.cat; S.cls = CATS[S.cat][1][0]; S.bq = ''; renderItem(); }
     else if (d.cls) { S.cls = d.cls; S.bq = ''; renderItem(); }
     else if (d.base) setBase(d.base);
+    else if (d.rune) toggleRune(d.rune);
     else if (d.skill) { S.skill = S.skill === d.skill ? null : d.skill; renderItem(); }
     else if (d.act === 'change') goHome();
   });
   $('#item').addEventListener('input', e => { if (e.target.id === 'bq') { S.bq = e.target.value; renderBases(); } });
   $('#item').addEventListener('change', e => {
-    if (e.target.id === 'cat') S.cat = e.target.value; else if (e.target.id === 'qual') S.qual = Math.max(0, Math.min(maxQuality(), +e.target.value || 0)); else return;
+    if (e.target.id === 'cat') S.catal = e.target.value; else if (e.target.id === 'qual') S.qual = Math.max(0, Math.min(maxQuality(), +e.target.value || 0)); else return;
     renderCard();
   });
   $('#mods').addEventListener('input', e => { if (e.target.id === 'mq') { S.q = e.target.value; renderLists(); } });

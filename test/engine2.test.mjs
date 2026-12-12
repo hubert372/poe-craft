@@ -59,4 +59,17 @@ console.log('PoE2 dane gry:', D.extras.version, '| bazy:', D.bases.length, '| mo
   console.log('  bazy bez modów losowych:', empty.length, empty.slice(0, 6).join(', '));
   assert.ok(empty.length < 40);
 }
+// 5) liga Conquerors: mod Bloodforged z Bloodmarka
+{
+  const ctx = makeCtx(D, base('Crude Bow'));
+  const bf = ctx.families.filter(f => f.kind === 'b');
+  assert.ok(bf.length >= 3 && bf.every(f => f.g === 1), 'łuk ma sufiksy Bloodforged');
+  const as = fam(ctx, /increased Attack Speed$/, 1);
+  const res = evaluate(ctx, 82, [{ key: bf[0].key, minIdx: 0 }, { key: as.key, minIdx: 3 }], () => 1, () => {}, 0.5).find(r => r.id === 'omens');
+  assert.ok(res.feasible && res.plan.blood && res.plan.blood.n === bf.length, 'plan zawiera Bloodmark');
+  const vial = res.mats.find(([n]) => n === res.plan.blood.vial)[1];
+  assert.ok(Math.abs(vial - bf.length) < bf.length * 0.5, 'średnia liczba Bloodviali ~ liczba możliwych modów');
+  assert.equal(evaluate(ctx, 82, bf.slice(0, 2).map(f => ({ key: f.key, minIdx: 0 })))[0].feasible, false, 'tylko jeden Bloodmark');
+  console.log(`  bloodforged: ${bf.length} modów na łuku, ${res.plan.blood.vial} śr. ${vial.toFixed(1)} szt.`);
+}
 console.log('OK - testy PoE2 przeszły');

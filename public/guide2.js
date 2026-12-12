@@ -1,5 +1,5 @@
 // PoE2: instrukcje krok po kroku (poziom: początkujący). Zwraca listę kroków { title, html }.
-import { RULES2, orbName, slamOdds, revealOdds, lichOmen } from './engine2.js';
+import { RULES2, orbName, slamOdds, revealOdds, lichOmen, forgeIron } from './engine2.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const b = s => `<strong>${esc(s)}</strong>`;
@@ -32,6 +32,7 @@ export function buildSteps(r, info) {
     title: 'Zdobądź białą bazę',
     html: `<p>Potrzebujesz: ${b(base.n)}, <strong>item level ${ilvl} lub wyższy</strong>, rzadkość <strong>Normal (biała)</strong>.</p>
 <p>Item level decyduje, jak mocne mody mogą się wylosować. ${info.minIlvl < ilvl ? `Absolutne minimum dla Twoich modów to ${info.minIlvl}, ale wtedy nie wypadną najlepsze tiery, które akceptujesz.` : ''}</p>
+${(info.runes || []).length ? `<p>Zanim zaczniesz losować mody, dodaj gniazdo (${b("Artificer's Orb")}) i włóż: ${info.runes.map(r => `${b(r.n)} <span class="dim">(${esc(r.text)})</span>`).join(', ')}. Bez tego wybrane mody z dodatkowej puli nie mogą się pojawić.</p>` : ''}
 <p class="note">W PoE 2 nie ma Orb of Scouring – przedmiotu nie da się wyczyścić do białego. Dlatego zaczynasz od białej bazy, a nietrafione mody wymieniasz później Chaos Orbem.</p>`,
   });
   steps.push({
@@ -52,6 +53,15 @@ ${P.up.alts > 1 ? '<p class="note">Ta esencja daje jeden z trzech atrybutów (St
 <p>Przedmiot Rare mieści ${max} prefiksy i ${ctx.lim.maxS} sufiksy. Teraz ma 3 mody.</p>`,
   });
 
+  if (P.blood) steps.push({
+    title: `Bloodmark: ${P.blood.vial}`,
+    html: `<p>Mod ${mod(P.blood.text)} to mod <strong>Bloodforged</strong> z ligi Conquerors of Wraeclast. Nie losuje się walutą: powstaje z Bloodmarka.</p>
+<ol class="sub"><li>Na przedmiocie musi być sufiks, którego nie potrzebujesz (z wciśniętym <kbd>Alt</kbd> widać, który mod jest sufiksem).</li>
+<li>Użyj ${b(P.blood.vial)} i wskaż ten sufiks – w jego miejscu pojawi się Bloodmark.${ctx.base.c === 'Amulet' ? ' Na amulety działa też Bloodvial of Sevira; pliki gry nie mówią, czy jego pula modów różni się od Rithvy.' : ''}</li>
+<li>Przekuj przedmiot na <strong>Forgemaster's Bench</strong> (dawny Reforging Bench). Bloodmark zamieni się w losowy mod Bloodforged i zostanie na stałe jako Fractured.</li></ol>
+<p>Na tej bazie jest ${P.blood.n} możliwych modów Bloodforged, więc szansa na Twój to ok. ${pct(1 / P.blood.n)} (przy równych wagach).</p>
+<p class="note">Nietrafionego moda nie da się usunąć, a przedmiot może mieć tylko jeden Bloodmark. Dlatego robisz to <strong>teraz, na samym początku</strong>: jeśli nie trafisz, tracisz tylko tanią bazę z trzema modami i próbujesz na kolejnej. Lista zakupów liczy już średnią liczbę takich prób. Trafiony mod jest Fractured, więc Chaos Orb ani esencje go nie ruszą.</p>`,
+  });
   for (const s of P.swaps) {
     steps.push({
       title: `Dodaj mod esencją: ${s.ess}`,
@@ -102,6 +112,7 @@ ${d.f.breach ? '<p class="note">To mod z puli Altered Collarbone („otherworldl
   steps.push({
     title: 'Gotowe – sprawdź i wykończ',
     html: `<p>${ALT_KEY} Upewnij się, że przedmiot ma wszystkie wybrane mody w akceptowanych tierach.</p>
+${P.blood ? '' : `<p>Opcja z ligi Conquerors: <strong>Forgemark</strong> (${forgeIron(ctx.base.c).map(esc).join(' / ')}) zastępuje wskazany przez Ciebie mod znakiem, który po przekuciu na Forgemaster's Bench staje się losowym modem Fractured. Działa tylko na przedmiocie bez modów Fractured, a wynik zostaje na stałe – traktuj to jako ryzykowny rzut na ostatni zbędny mod, nie jako pewną poprawkę.</p>`}
 <p>Opcjonalne wykończenie (szczegóły w sekcji „Wszystkie opcje craftu” niżej): jakość, gniazdo i augmenty, ${b('Divine Orb')} do przelosowania wartości liczbowych. ${b('Vaal Orb')} zostaw na sam koniec – po korupcji przedmiotu nie da się już zmieniać.</p>`,
   });
   return steps;

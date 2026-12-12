@@ -7,11 +7,12 @@
 
 const ONE = ['One Hand Mace', 'Spear', 'One Hand Sword', 'One Hand Axe', 'Dagger', 'Claw', 'Flail'];
 const TWO = ['Two Hand Mace', 'Warstaff', 'Two Hand Sword', 'Two Hand Axe', 'Talisman'];
-const ARMOUR = ['Body Armour', 'Helmet', 'Gloves', 'Boots', 'Shield', 'Buckler', 'Focus'];
+const SHIELDS = ['TowerShield', 'CrestShield', 'Targe', 'Buckler']; // 1.0.0 rozbiło tarcze na trzy klasy; wszystkie nadal są tarczami
+const ARMOUR = ['Body Armour', 'Helmet', 'Gloves', 'Boots', ...SHIELDS, 'Focus'];
 const MARTIAL = [...ONE, ...TWO, 'Bow', 'Crossbow'];
 export const GROUPS = {
   Armour: ARMOUR, Jewellery: ['Ring', 'Amulet'], Belt: ['Belt'], Ring: ['Ring'], Amulet: ['Amulet'],
-  'Body Armour': ['Body Armour'], Helmet: ['Helmet'], Gloves: ['Gloves'], Boots: ['Boots'], Shield: ['Shield', 'Buckler'],
+  'Body Armour': ['Body Armour'], Helmet: ['Helmet'], Gloves: ['Gloves'], Boots: ['Boots'], Shield: SHIELDS,
   Focus: ['Focus'], Wand: ['Wand'], Staff: ['Staff'], Sceptre: ['Sceptre'], Quiver: ['Quiver'], Bow: ['Bow'], Crossbow: ['Crossbow'],
   Mace: ['One Hand Mace', 'Two Hand Mace'], Quarterstaff: ['Warstaff'], Spear: ['Spear'], Talisman: ['Talisman'],
   OneMeleeOrBow: [...ONE, 'Bow'], TwoMeleeOrCrossbow: [...TWO, 'Crossbow'], Melee: [...ONE, ...TWO], Ranged: ['Bow', 'Crossbow'],

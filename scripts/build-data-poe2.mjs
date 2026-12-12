@@ -8,7 +8,7 @@ import { ESSENCES, classesOf } from './poe2-essences.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'public', 'data2');
-const FILES = ['base_items', 'mods', 'augments', 'item_classes'];
+const FILES = ['base_items', 'mods', 'augments', 'item_classes', 'keywords'];
 
 function fetchData() {
   const dir = path.join(ROOT, '.cache', 'poe2');
@@ -24,7 +24,9 @@ function fetchData() {
 }
 const SRC = process.argv[2] || fetchData();
 const load = n => JSON.parse(fs.readFileSync(path.join(SRC, n + '.json'), 'utf8'));
-const [bases, mods, augments, itemClasses] = FILES.map(load);
+const [bases, mods, augments, itemClasses, keywords] = FILES.map(load);
+// przypisanie esencja -> id moda z poprzedniej wersji danych: gdy patch zmienia wartości moda, tekst z tabeli przestaje pasować, a id zostaje
+const ESS_IDS = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts', 'poe2-essence-ids.json'), 'utf8'));
 let version = 'nieznana';
 try { version = fs.readFileSync(path.join(SRC, '..', 'version.txt'), 'utf8').trim(); } catch {}
 
@@ -33,7 +35,7 @@ const norm = s => clean(s).replace(/—/g, '-').replace(/\s*\n\s*/g, ' / ').repl
 
 // ---------- bazy ----------
 const EQUIP = ['One Hand Mace', 'Two Hand Mace', 'Warstaff', 'Spear', 'Bow', 'Crossbow', 'One Hand Sword', 'Two Hand Sword', 'One Hand Axe', 'Two Hand Axe',
-  'Dagger', 'Claw', 'Flail', 'Talisman', 'TrapTool', 'Wand', 'Staff', 'Sceptre', 'Body Armour', 'Helmet', 'Gloves', 'Boots', 'Shield', 'Buckler', 'Focus',
+  'Dagger', 'Claw', 'Flail', 'Talisman', 'TrapTool', 'Wand', 'Staff', 'Sceptre', 'Body Armour', 'Helmet', 'Gloves', 'Boots', 'TowerShield', 'CrestShield', 'Targe', 'Buckler', 'Focus',
   'Ring', 'Amulet', 'Belt', 'Quiver', 'Jewel'];
 const outBases = [];
 for (const [id, b] of Object.entries(bases)) {
@@ -71,6 +73,11 @@ const isAffix = m => m.generation_type === 'prefix' || m.generation_type === 'su
 for (const [id, m] of Object.entries(mods)) {
   if (!isAffix(m) || !m.text) continue;
   if ((m.domain === 'item' || m.domain === 'misc') && m.spawn_weights.some(w => w.weight > 0) && !/^Essence/.test(id)) put(id, m, 'n');
+  else if (m.domain === 'conquerors') {
+    // mody Bloodforged (liga Conquerors of Wraeclast): powstają z Bloodmarka po przekuciu
+    const tags = m.spawn_weights.filter(w => w.weight > 0).map(w => w.tag);
+    if (tags.length) put(id, m, 'b', { sw: tags.map(t => [t, 1]) });
+  }
   else if (m.domain === 'desecrated') {
     const tags = m.spawn_weights.filter(w => w.weight > 0).map(w => w.tag);
     if (tags.some(t => /^(map|heart_unique|historic_abyss|watcher_abyss|kulemak)/.test(t)) || !tags.length) continue;
@@ -91,14 +98,22 @@ for (const [id, m] of Object.entries(mods)) {
 const tagsOfClass = c => classTags[c] || new Set();
 // mody tekstowe (nie ma ich w plikach gry): czy to prefiks (0) czy sufiks (1). Celestial: jak dawna wersja z Attack Speed (prefiks).
 const PSEUDO_G = { 'Allocates a random Notable Passive Skill': 0, '+(327-427) to Accuracy Rating / (5-8)% increased Critical Hit Chance': 0 };
-const outEss = []; const misses = [];
+const outEss = []; const misses = []; const byId = [];
 for (const [name, kind, rows, note] of ESSENCES) {
   const by = {};
   for (const [grp, texts] of Object.entries(rows)) for (const cls of classesOf(grp)) {
     const alts = [];
     for (const text of [].concat(texts)) {
-      const cands = byText.get(norm(text)) || [];
-      let id = cands.find(c => firstMatch(mods[c].spawn_weights, tagsOfClass(cls)) > 0) || cands.find(c => /Essence|Alloy|Verisium/i.test(c)) || cands[0];
+      // 1) to samo id moda co w poprzedniej wersji danych (id są stabilne, patche zmieniają tylko wartości)
+      const prev = (ESS_IDS[name] || {})[cls] || (['TowerShield', 'CrestShield', 'Targe'].includes(cls) ? (ESS_IDS[name] || {}).Shield : null);
+      const k = [].concat(texts).indexOf(text);
+      let id = prev && prev[k] && mods[prev[k]]?.text ? prev[k] : null;
+      if (id && norm(mods[id].text) !== norm(text)) byId.push(`${name} | ${cls} | ${text}  ->  ${clean(mods[id].text).replace(/\n/g, ' / ')}`);
+      // 2) inaczej dopasowanie po tekście z tabeli
+      if (!id) {
+        const cands = byText.get(norm(text)) || [];
+        id = cands.find(c => firstMatch(mods[c].spawn_weights, tagsOfClass(cls)) > 0) || cands.find(c => /Essence|Alloy|Verisium/i.test(c)) || cands[0];
+      }
       if (id) { if (!outMods[id]) put(id, mods[id], 'e'); }
       else {
         // tekstu nie ma w plikach gry (np. zmiana z patcha nowszego niż dane) - mod "tekstowy"
@@ -130,12 +145,14 @@ const CUR = [
   ['Kości (Desecration)', /^AbyssalBenchTicket/],
   ['Omeny', /^Omen(On(Abyss|Alchemy|Annul|Chaos(LowestLevelMod|Prefix|Suffix)|Divine|Exalt|PerfectEssence|Regal|Vaal)|Recombination)/],
   ['Liquid Emotions (jewele)', /^(Endgame)?DistilledEmotion/],
+  ['Liga Conquerors: Forgemark i Bloodmark', /^ConquerorsReforge(?!.*Quest$)/],
+  ['Świątynia Atziri (Vaal)', /^Currency(Incursion(DoubleCorrupt|MutateCorruptionEnchant\w+|WeaponOrArmourQualityHigh|MartialWeaponQuality|CasterWeaponQuality|JewelleryQuality|ExtractAllSocketablesCurrency)|UpgradeInherentTo20)$/],
 ];
 const outCur = [];
 for (const [id, b] of Object.entries(bases)) {
   if (b.release_state !== 'released' || !['StackableCurrency', 'Omen'].includes(b.item_class)) continue;
   const s = id.split('/').pop(); const cat = CUR.find(([, re]) => re.test(s));
-  if (cat) outCur.push({ n: b.name, cat: cat[0], desc: clean(b.properties?.description).replace(/\n/g, ' '), id: s });
+  if (cat && b.name && !/\[DNT/.test(b.name)) outCur.push({ n: b.name, cat: cat[0], desc: clean(b.properties?.description).replace(/\n/g, ' '), id: s });
 }
 outCur.sort((a, b) => CUR.findIndex(c => c[0] === a.cat) - CUR.findIndex(c => c[0] === b.cat) || a.id.localeCompare(b.id, 'en', { numeric: true }));
 
@@ -154,9 +171,11 @@ const classes = {}; for (const c of EQUIP) if (outBases.some(b => b.c === c)) cl
 fs.mkdirSync(OUT, { recursive: true });
 const write = (n, d) => { fs.writeFileSync(path.join(OUT, n), JSON.stringify(d)); return (fs.statSync(path.join(OUT, n)).size / 1024).toFixed(0) + ' KB'; };
 console.log('bazy    ', outBases.length, write('bases.json', outBases));
-console.log('mody    ', Object.keys(outMods).length, write('mods.json', outMods), '| zwykłe', Object.values(outMods).filter(m => m.k === 'n').length, '| desecrated', Object.values(outMods).filter(m => m.k === 'd').length, '| tylko esencja', Object.values(outMods).filter(m => m.k === 'e').length);
-console.log('extras  ', write('extras.json', { version, built: new Date().toISOString(), classes, essences: outEss, corrupt: outCorrupt, currency: outCur, augments: outAug }));
+console.log('mody    ', Object.keys(outMods).length, write('mods.json', outMods), '| zwykłe', Object.values(outMods).filter(m => m.k === 'n').length, '| desecrated', Object.values(outMods).filter(m => m.k === 'd').length, '| tylko esencja', Object.values(outMods).filter(m => m.k === 'e').length, '| bloodforged', Object.values(outMods).filter(m => m.k === 'b').length);
+console.log('extras  ', write('extras.json', { version, built: new Date().toISOString(), classes, essences: outEss, corrupt: outCorrupt, currency: outCur, augments: outAug,
+  keywords: Object.fromEntries(['Forgemark', 'UpgradingForgemark', 'Bloodmark'].filter(k => keywords[k]).map(k => [k, { term: keywords[k].term, def: clean(keywords[k].definition) }])) }));
 console.log('esencje:', outEss.length, '| nieznane w plikach gry:', outEss.filter(e => !e.known).map(e => e.n).join(', ') || 'brak');
+console.log('esencje dopasowane po id moda (zmienione wartości):', byId.length); for (const m of byId) console.log('   ', m);
 console.log('teksty esencji bez moda w plikach gry:', misses.length); for (const m of misses) console.log('   ', m);
 console.log('kategorie augmentów:', [...new Set(outAug.flatMap(a => Object.keys(a.cats)))].join(' | '));
 console.log('waluty:', outCur.length, '| augmenty:', outAug.length, '| wersja danych gry:', version);

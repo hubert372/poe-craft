@@ -178,3 +178,7 @@ details.ref > div { padding: 0 16px 14px; }
 .chip img[style*="hidden"], .pi-skill img[style*="hidden"] { display: none; }
 
 .pi-mod.cat, .pi-mod.cat b { color: #b9d6ff; }
+
+.tag.blood { color: #e0605a; border-color: #6b2622; }
+.pi-mod.blood, .pi-mod.blood b { color: #e0605a; }
+ol.sub { margin: 0 0 10px; padding-left: 22px; }
