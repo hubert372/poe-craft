@@ -182,3 +182,4 @@ details.ref > div { padding: 0 16px 14px; }
 .tag.blood { color: #e0605a; border-color: #6b2622; }
 .pi-mod.blood, .pi-mod.blood b { color: #e0605a; }
 ol.sub { margin: 0 0 10px; padding-left: 22px; }
+table.plan td { vertical-align: top; } table.plan td ul { margin: 6px 0 0; padding-left: 18px; }

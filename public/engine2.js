@@ -236,7 +236,16 @@ function makeSim(ctx, ilvl, T, method, price) {
           if (method.omens && open[0] && open[1] && needs[0] !== needs[1]) { side = needs[0] ? 0 : 1; u(side ? 'Omen of Dextral Exaltation' : 'Omen of Sinistral Exaltation'); }
           u(orbName('exalt', tiers.exalt)); addRandom('exalt', side); continue;
         }
-        // brak miejsca po potrzebnej stronie: Chaos Orb (usuwa losowy mod i dodaje nowy)
+        // brak miejsca po potrzebnej stronie. Zanim zaczniesz Chaos: zapełnij drugą stronę (blokada),
+        // żeby nowy mod z Chaosa zawsze trafiał po stronie, której brakuje (Chaos dodaje mod tylko tam, gdzie jest miejsce)
+        if (method.omens && needs[0] !== needs[1]) {
+          const other = needs[0] ? 1 : 0;
+          if (open[other] && !(dTarget && !has(dTarget) && dTarget.g === other && cnt[other] + 1 >= max[other])) {
+            u(other ? 'Omen of Dextral Exaltation' : 'Omen of Sinistral Exaltation'); u(orbName('exalt', tiers.exalt));
+            addRandom('exalt', other); continue;
+          }
+        }
+        // Chaos Orb (usuwa mod i dodaje nowy)
         const opts = [{ o: null, pred: () => true }];
         if (method.omens) {
           opts.push({ o: 'Omen of Sinistral Erasure', pred: m => m.g === 0 }, { o: 'Omen of Dextral Erasure', pred: m => m.g === 1 });
